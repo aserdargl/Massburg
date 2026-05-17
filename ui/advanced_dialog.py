@@ -2137,10 +2137,34 @@ class AdvancedEquationDialog(QDialog):
     def _implicit_expression(self) -> str:
         return str(self.implicit_expression_edit.text() if hasattr(self, "implicit_expression_edit") else "").strip() or "0"
 
+    @staticmethod
+    def _normalized_expression_key(expression: str) -> str:
+        return "".join(str(expression or "").split()).lower()
+
+    def _implicit_expression_hidden_by_equation_table(self) -> bool:
+        implicit_key = self._normalized_expression_key(self._implicit_expression())
+        hidden_match = False
+        for row in range(self.equation_table.rowCount()):
+            expression_item = self.equation_table.item(row, EQ_COL_EXPRESSION)
+            expression_key = self._normalized_expression_key(expression_item.text() if expression_item is not None else "")
+            if expression_key != implicit_key:
+                continue
+            if self._equation_visible(row):
+                return False
+            hidden_match = True
+        return hidden_match
+
     def _redraw_pyvista_implicit(self, variables: list[AdvancedVariable]):
         self.plot_stack.setCurrentWidget(self.pyvista_widget)
         if pv is None or self.pyvista_plotter is None:
             self.status.setText("Implicit surfaces need PyVistaQt and a desktop graphics context.")
+            return
+        plotter = self.pyvista_plotter
+        plotter.clear()
+        plotter.set_background("white")
+        if self._implicit_expression_hidden_by_equation_table():
+            self.status.setText("Implicit expression is hidden by the Equation row visibility.")
+            plotter.render()
             return
         result = evaluate_advanced_implicit(
             self._implicit_expression(),
@@ -2148,9 +2172,6 @@ class AdvancedEquationDialog(QDialog):
             samples=self._implicit_resolution(),
             angle_unit=self._angle_unit(),
         )
-        plotter = self.pyvista_plotter
-        plotter.clear()
-        plotter.set_background("white")
         values = np.where(np.isfinite(result.values), result.values, np.nan)
         finite_values = values[np.isfinite(values)]
         if finite_values.size <= 0:
