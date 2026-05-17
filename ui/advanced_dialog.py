@@ -1296,22 +1296,32 @@ class AdvancedEquationDialog(QDialog):
         self.global_precision_stepper.valueChanged.connect(self._on_global_precision_changed)
         iso_label = self._make_stepper_label("Iso")
         iso_label.setToolTip("Iso is the target value in F(x,y,z)=Iso. At Iso=0, the zero level surface is drawn.")
+        self._implicit_iso_precision = 1
         self.implicit_iso_spin = CompactDoubleButtonStepper(-1.0e6, 1.0e6, 0.0)
         self.implicit_iso_spin.setObjectName("AdvancedImplicitSpin")
-        self.implicit_iso_spin.setDecimals(0)
+        self.implicit_iso_spin.setDecimals(self._implicit_iso_precision)
         self.implicit_iso_spin.setSingleStep(0.1)
         self.implicit_iso_spin.setFixedSize(58, 25)
-        self.implicit_iso_spin.setToolTip("Iso is the target value in F(x,y,z)=Iso. Changing it moves the level surface inside the same equation field.")
+        self.implicit_iso_spin.setToolTip("Iso is the target value in F(x,y,z)=Iso. Right-click to change Iso precision.")
+        self.implicit_iso_spin.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.implicit_iso_spin.customContextMenuRequested.connect(
+            lambda pos: self._show_implicit_precision_menu(self.implicit_iso_spin, "iso", pos)
+        )
         self.implicit_iso_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         thickness_label = self._make_stepper_label("Thick")
         thickness_label.setToolTip("Thickness draws two nearby iso surfaces around Iso: Iso - Thick/2 and Iso + Thick/2. It approximates a shell band, not transparency.")
+        self._implicit_thickness_precision = 1
         self.implicit_thickness_spin = CompactDoubleButtonStepper(0.0, 1.0e6, 0.0)
         self.implicit_thickness_spin.setObjectName("AdvancedImplicitSpin")
-        self.implicit_thickness_spin.setDecimals(0)
+        self.implicit_thickness_spin.setDecimals(self._implicit_thickness_precision)
         self.implicit_thickness_spin.setSingleStep(0.1)
         self.implicit_thickness_spin.setFixedSize(58, 25)
-        self.implicit_thickness_spin.setToolTip("Thickness draws two nearby iso surfaces around Iso. Use 0 for a single mathematical iso surface.")
+        self.implicit_thickness_spin.setToolTip("Thickness draws two nearby iso surfaces around Iso. Right-click to change Thick precision.")
+        self.implicit_thickness_spin.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.implicit_thickness_spin.customContextMenuRequested.connect(
+            lambda pos: self._show_implicit_precision_menu(self.implicit_thickness_spin, "thickness", pos)
+        )
         self.implicit_thickness_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         self.implicit_resolution_group = QButtonGroup(self)
@@ -2419,6 +2429,38 @@ class AdvancedEquationDialog(QDialog):
             spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
         self._schedule_redraw()
 
+    def _show_implicit_precision_menu(self, spin: CompactDoubleButtonStepper, field: str, position):
+        menu = QMenu(self)
+        current = self._implicit_field_precision(field)
+        for decimals in range(0, 7):
+            action = menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(decimals == current)
+            action.triggered.connect(lambda _checked=False, value=decimals, name=field: self._set_implicit_field_precision(name, value))
+        menu.exec(spin.mapToGlobal(position))
+
+    def _implicit_field_precision(self, field: str) -> int:
+        if field == "iso":
+            return max(0, min(12, int(getattr(self, "_implicit_iso_precision", 1))))
+        if field == "thickness":
+            return max(0, min(12, int(getattr(self, "_implicit_thickness_precision", 1))))
+        return 1
+
+    def _set_implicit_field_precision(self, field: str, decimals: int):
+        decimals = max(0, min(12, int(decimals)))
+        if field == "iso":
+            self._implicit_iso_precision = decimals
+            spin = getattr(self, "implicit_iso_spin", None)
+        elif field == "thickness":
+            self._implicit_thickness_precision = decimals
+            spin = getattr(self, "implicit_thickness_spin", None)
+        else:
+            return
+        if isinstance(spin, CompactDoubleButtonStepper):
+            spin.setDecimals(decimals)
+            spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
+        self._schedule_redraw()
+
     def _on_equation_range_changed(self, row: int, _value: float):
         self._schedule_redraw()
 
@@ -2479,6 +2521,8 @@ class AdvancedEquationDialog(QDialog):
             "implicit": {
                 "iso": float(self.implicit_iso_spin.value()),
                 "thickness": float(self.implicit_thickness_spin.value()),
+                "iso_precision": self._implicit_field_precision("iso"),
+                "thickness_precision": self._implicit_field_precision("thickness"),
                 "resolution": self._implicit_resolution(),
             },
             "camera": {
@@ -2725,6 +2769,8 @@ class AdvancedEquationDialog(QDialog):
                 self.global_precision_stepper.setValue(0)
             implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}
             try:
+                self._set_implicit_field_precision("iso", int(implicit.get("iso_precision", 1)))
+                self._set_implicit_field_precision("thickness", int(implicit.get("thickness_precision", 1)))
                 self.implicit_iso_spin.setValue(float(implicit.get("iso", 0.0)))
                 self.implicit_thickness_spin.setValue(max(0.0, float(implicit.get("thickness", 0.0))))
             except (TypeError, ValueError):
@@ -2802,9 +2848,6 @@ class AdvancedEquationDialog(QDialog):
                 spin = self._equation_range_spin_at(row, column)
                 if spin is not None:
                     steppers.append(spin)
-        for spin in (getattr(self, "implicit_iso_spin", None), getattr(self, "implicit_thickness_spin", None)):
-            if isinstance(spin, CompactDoubleButtonStepper):
-                steppers.append(spin)
         return steppers
 
     @staticmethod
