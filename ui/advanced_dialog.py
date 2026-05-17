@@ -413,8 +413,7 @@ class AdvancedEquationDialog(QDialog):
         self._set_dialog_style()
         self._register_button_settings_targets()
         self._apply_button_settings()
-        self._add_variable_row("x", -10.0, 10.0, 0.0)
-        self._load_saved_advanced_state()
+        self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))
         self._schedule_redraw()
 
     def _build_ui(self):
@@ -1885,17 +1884,6 @@ class AdvancedEquationDialog(QDialog):
             "implicit": implicit,
             "camera": dict(example.get("camera") or {"elev": 26.0, "azim": -55.0}),
         }
-
-    def _load_saved_advanced_state(self):
-        path = self._advanced_state_path()
-        if not path.exists():
-            return
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            return
-        if isinstance(payload, dict):
-            self._apply_advanced_state_payload(payload)
 
     def _apply_advanced_state_payload(self, payload: dict):
         equations = payload.get("equations") if isinstance(payload.get("equations"), list) else []

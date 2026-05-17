@@ -184,6 +184,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("load_example: bool = False", source)
         self.assertIn("self._apply_advanced_state_payload(self._advanced_example_payload(name))", source)
         self.assertIn('self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))', source)
+        self.assertNotIn("self._load_saved_advanced_state()", source)
+        self.assertNotIn("def _load_saved_advanced_state", source)
         self.assertIn('if plot_mode == "3D":\n            self.btn_mode_3d.setChecked(True)\n        else:\n            self.btn_mode_2d.setChecked(True)', source)
         for example_type in (
             '"Explicit"',
