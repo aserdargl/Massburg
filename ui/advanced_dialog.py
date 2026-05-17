@@ -180,6 +180,7 @@ EQ_COL_EXPRESSION = 6
 EQ_ROLE_COLOR = int(Qt.ItemDataRole.UserRole)
 EQ_ROLE_VISIBLE = int(Qt.ItemDataRole.UserRole) + 1
 EQ_ROLE_DOMAIN = int(Qt.ItemDataRole.UserRole) + 2
+EQ_ROLE_PRECISION = int(Qt.ItemDataRole.UserRole) + 3
 EQ_COLORED_COLUMNS = {
     EQ_COL_NAME,
     EQ_COL_EXPRESSION,
@@ -191,6 +192,7 @@ VAR_COL_MAX = 3
 VAR_COL_MAX_INCLUSIVE = 4
 VAR_COL_VALUE = 5
 VAR_COL_SLIDER = 6
+VAR_ROLE_PRECISION = int(Qt.ItemDataRole.UserRole)
 
 
 class AdvancedEquationDelegate(QStyledItemDelegate):
@@ -820,6 +822,8 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.variable_table.itemChanged.connect(self._on_variable_name_changed)
         self.variable_table.itemClicked.connect(self._on_variable_item_clicked)
+        self.variable_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.variable_table.customContextMenuRequested.connect(lambda pos: self._show_precision_row_menu(self.variable_table, pos))
         variable_layout.addWidget(self.variable_table, 1)
 
         controls = QHBoxLayout()
@@ -880,6 +884,8 @@ class AdvancedEquationDialog(QDialog):
         self._lock_variable_stepper_columns(self.equation_variable_table)
         self.equation_variable_table.setFixedHeight(106)
         self.equation_variable_table.itemClicked.connect(self._on_equation_variable_item_clicked)
+        self.equation_variable_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.equation_variable_table.customContextMenuRequested.connect(lambda pos: self._show_precision_row_menu(self.equation_variable_table, pos))
         variable_layout.addWidget(self.equation_variable_table)
 
         examples_panel = QFrame()
@@ -2045,12 +2051,14 @@ class AdvancedEquationDialog(QDialog):
         current: float,
         min_inclusive: bool = True,
         max_inclusive: bool = True,
+        precision: int | None = None,
     ):
         row = self.variable_table.rowCount()
         self.variable_table.insertRow(row)
         item = QTableWidgetItem(name)
         item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         self.variable_table.setItem(row, VAR_COL_NAME, item)
+        self._set_table_row_precision(self.variable_table, row, precision)
         self.variable_table.setItem(row, VAR_COL_MIN_INCLUSIVE, self._make_equation_bound_item(min_inclusive, lower=True))
         self.variable_table.setCellWidget(row, VAR_COL_MIN, self._make_spin(minimum, partial(self._on_range_changed, row)))
         self.variable_table.setCellWidget(row, VAR_COL_MAX, self._make_spin(maximum, partial(self._on_range_changed, row)))
@@ -2064,6 +2072,7 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setCellWidget(row, VAR_COL_SLIDER, slider)
         self.variable_table.setRowHeight(row, ADVANCED_STEPPER_HEIGHT)
         self._sync_slider_from_current(row)
+        self._apply_precision_to_variable_row(row)
         self._schedule_redraw()
 
     def _add_equation_row(self, label: str, expression: str):
@@ -2084,6 +2093,7 @@ class AdvancedEquationDialog(QDialog):
         name_item.setData(EQ_ROLE_COLOR, color)
         name_item.setData(EQ_ROLE_VISIBLE, True)
         name_item.setData(EQ_ROLE_DOMAIN, self._shared_domain_for_new_equation())
+        name_item.setData(EQ_ROLE_PRECISION, None)
         name_item.setToolTip("Right-click this row for color and active/passive settings")
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
@@ -2096,6 +2106,7 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setItem(row, EQ_COL_NAME, name_item)
         self.equation_table.setItem(row, EQ_COL_EXPRESSION, expression_item)
         self._set_equation_domain(row, self._equation_domain(row))
+        self._apply_precision_to_equation_row(row)
         self._apply_equation_row_color(row, color)
         self.equation_table.setRowHeight(row, 25)
         self.equation_table.setCurrentCell(row, EQ_COL_EXPRESSION)
@@ -2143,6 +2154,18 @@ class AdvancedEquationDialog(QDialog):
         menu.addSeparator()
         color_action = menu.addAction("Color...")
         color_action.triggered.connect(lambda _checked=False, selected_row=row: self._choose_equation_row_color(selected_row))
+        precision_menu = menu.addMenu("Precision")
+        current_precision = self._table_row_precision(self.equation_table, row)
+        global_action = precision_menu.addAction(f"Use global precision ({self._global_precision()})")
+        global_action.setCheckable(True)
+        global_action.setChecked(current_precision is None)
+        global_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_table_row_precision(self.equation_table, selected_row, None))
+        precision_menu.addSeparator()
+        for decimals in range(0, 7):
+            action = precision_menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(current_precision == decimals)
+            action.triggered.connect(lambda _checked=False, value=decimals, selected_row=row: self._set_table_row_precision(self.equation_table, selected_row, value))
         menu.exec(self.equation_table.viewport().mapToGlobal(pos))
 
     def _choose_equation_row_color(self, row: int):
@@ -2273,6 +2296,11 @@ class AdvancedEquationDialog(QDialog):
             for side in ("min_inclusive", "max_inclusive"):
                 if side in raw_axis:
                     axis_domain[side] = bool(raw_axis.get(side))
+            if "precision" in raw_axis:
+                try:
+                    axis_domain["precision"] = max(0, min(12, int(raw_axis.get("precision"))))
+                except (TypeError, ValueError):
+                    pass
             if "min" in axis_domain and "max" in axis_domain and axis_domain["min"] > axis_domain["max"]:
                 axis_domain["min"], axis_domain["max"] = axis_domain["max"], axis_domain["min"]
             if axis_domain:
@@ -2481,11 +2509,26 @@ class AdvancedEquationDialog(QDialog):
         return np.isfinite(value_array) & lower_mask & upper_mask
 
     def _on_global_precision_changed(self, value: int):
-        decimals = max(0, min(12, int(value)))
-        for spin in self._numeric_steppers():
-            spin.setDecimals(decimals)
-            spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
+        self._apply_precision_to_all_numeric_rows()
         self._schedule_redraw()
+
+    def _show_precision_row_menu(self, table: QTableWidget, position):
+        row = table.rowAt(position.y())
+        if row < 0:
+            return
+        menu = QMenu(self)
+        current = self._table_row_precision(table, row)
+        global_action = menu.addAction(f"Use global precision ({self._global_precision()})")
+        global_action.setCheckable(True)
+        global_action.setChecked(current is None)
+        global_action.triggered.connect(lambda _checked=False, target=table, selected=row: self._set_table_row_precision(target, selected, None))
+        menu.addSeparator()
+        for decimals in range(0, 7):
+            action = menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(current == decimals)
+            action.triggered.connect(lambda _checked=False, value=decimals, target=table, selected=row: self._set_table_row_precision(target, selected, value))
+        menu.exec(table.viewport().mapToGlobal(position))
 
     def _show_implicit_precision_menu(self, spin: CompactDoubleButtonStepper, field: str, position):
         menu = QMenu(self)
@@ -2519,6 +2562,82 @@ class AdvancedEquationDialog(QDialog):
             spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
         self._schedule_redraw()
 
+    def _set_table_row_precision(self, table: QTableWidget, row: int, precision: int | None):
+        if row < 0:
+            return
+        clean_precision = None if precision is None else max(0, min(12, int(precision)))
+        if table is self.equation_table:
+            item = table.item(row, EQ_COL_NAME)
+            if item is not None:
+                item.setData(EQ_ROLE_PRECISION, clean_precision)
+            self._apply_precision_to_equation_row(row)
+        elif table is self.variable_table:
+            item = table.item(row, VAR_COL_NAME)
+            if item is not None:
+                item.setData(VAR_ROLE_PRECISION, clean_precision)
+            self._apply_precision_to_variable_row(row)
+        elif table is self.equation_variable_table:
+            item = table.item(row, VAR_COL_NAME)
+            if item is not None:
+                item.setData(VAR_ROLE_PRECISION, clean_precision)
+            self._apply_precision_to_equation_variable_row(row)
+            self._save_equation_variable_panel_to_domain()
+        self._schedule_redraw()
+
+    def _table_row_precision(self, table: QTableWidget, row: int) -> int | None:
+        if row < 0:
+            return None
+        if table is self.equation_table:
+            item = table.item(row, EQ_COL_NAME)
+            value = item.data(EQ_ROLE_PRECISION) if item is not None else None
+        else:
+            item = table.item(row, VAR_COL_NAME)
+            value = item.data(VAR_ROLE_PRECISION) if item is not None else None
+        if value is None or value == "":
+            return None
+        try:
+            return max(0, min(12, int(value)))
+        except (TypeError, ValueError):
+            return None
+
+    def _effective_table_row_precision(self, table: QTableWidget, row: int) -> int:
+        override = self._table_row_precision(table, row)
+        return self._global_precision() if override is None else override
+
+    @staticmethod
+    def _apply_precision_to_spin(spin: CompactDoubleButtonStepper | None, decimals: int):
+        if not isinstance(spin, CompactDoubleButtonStepper):
+            return
+        decimals = max(0, min(12, int(decimals)))
+        spin.setDecimals(decimals)
+        spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
+
+    def _apply_precision_to_equation_row(self, row: int):
+        decimals = self._effective_table_row_precision(self.equation_table, row)
+        for column in (EQ_COL_MIN, EQ_COL_MAX):
+            self._apply_precision_to_spin(self._equation_range_spin_at(row, column), decimals)
+
+    def _apply_precision_to_variable_row(self, row: int):
+        decimals = self._effective_table_row_precision(self.variable_table, row)
+        for column in (VAR_COL_MIN, VAR_COL_MAX, VAR_COL_VALUE):
+            self._apply_precision_to_spin(self._spin_at(row, column), decimals)
+
+    def _apply_precision_to_equation_variable_row(self, row: int):
+        decimals = self._effective_table_row_precision(self.equation_variable_table, row)
+        for column in (VAR_COL_MIN, VAR_COL_MAX, VAR_COL_VALUE):
+            self._apply_precision_to_spin(self._equation_variable_spin_at(row, column), decimals)
+
+    def _apply_precision_to_all_numeric_rows(self):
+        if hasattr(self, "equation_table"):
+            for row in range(self.equation_table.rowCount()):
+                self._apply_precision_to_equation_row(row)
+        if hasattr(self, "variable_table"):
+            for row in range(self.variable_table.rowCount()):
+                self._apply_precision_to_variable_row(row)
+        if hasattr(self, "equation_variable_table"):
+            for row in range(self.equation_variable_table.rowCount()):
+                self._apply_precision_to_equation_variable_row(row)
+
     def _on_equation_range_changed(self, row: int, _value: float):
         self._schedule_redraw()
 
@@ -2545,6 +2664,7 @@ class AdvancedEquationDialog(QDialog):
                     "range_max_inclusive": self._equation_bound_inclusive(row, EQ_COL_MAX_INCLUSIVE),
                     "color": self._equation_color(row),
                     "visible": self._equation_visible(row),
+                    "precision": self._table_row_precision(self.equation_table, row),
                     "domain": self._equation_domain(row),
                 }
             )
@@ -2560,6 +2680,7 @@ class AdvancedEquationDialog(QDialog):
                     "min_inclusive": self._variable_bound_inclusive(row, VAR_COL_MIN_INCLUSIVE),
                     "max_inclusive": self._variable_bound_inclusive(row, VAR_COL_MAX_INCLUSIVE),
                     "current": current,
+                    "precision": self._table_row_precision(self.variable_table, row),
                 }
             )
         return {
@@ -2784,6 +2905,12 @@ class AdvancedEquationDialog(QDialog):
                 name_item = self.equation_table.item(row, EQ_COL_NAME)
                 if name_item is not None:
                     name_item.setData(EQ_ROLE_COLOR, color)
+                    precision = equation.get("precision")
+                    try:
+                        name_item.setData(EQ_ROLE_PRECISION, None if precision is None else max(0, min(12, int(precision))))
+                    except (TypeError, ValueError):
+                        name_item.setData(EQ_ROLE_PRECISION, None)
+                self._apply_precision_to_equation_row(row)
                 self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})
                 self._set_equation_row_visible(row, bool(equation.get("visible", True)))
                 self._apply_equation_row_color(row, color)
@@ -2803,6 +2930,7 @@ class AdvancedEquationDialog(QDialog):
                         float(variable.get("current", 0.0)),
                         bool(variable.get("min_inclusive", True)),
                         bool(variable.get("max_inclusive", True)),
+                        None if variable.get("precision") is None else int(variable.get("precision")),
                     )
                 except (TypeError, ValueError):
                     continue
@@ -3086,6 +3214,10 @@ class AdvancedEquationDialog(QDialog):
         item = QTableWidgetItem(axis)
         item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         self.equation_variable_table.setItem(row, VAR_COL_NAME, item)
+        try:
+            item.setData(VAR_ROLE_PRECISION, None if axis_domain.get("precision") is None else max(0, min(12, int(axis_domain.get("precision")))))
+        except (TypeError, ValueError):
+            item.setData(VAR_ROLE_PRECISION, None)
         self.equation_variable_table.setItem(row, VAR_COL_MIN_INCLUSIVE, self._make_equation_bound_item(bool(axis_domain.get("min_inclusive", True)), lower=True))
         self.equation_variable_table.setCellWidget(
             row,
@@ -3110,6 +3242,7 @@ class AdvancedEquationDialog(QDialog):
         slider.valueChanged.connect(partial(self._on_equation_variable_slider_changed, row))
         self.equation_variable_table.setCellWidget(row, VAR_COL_SLIDER, slider)
         self.equation_variable_table.setRowHeight(row, ADVANCED_STEPPER_HEIGHT)
+        self._apply_precision_to_equation_variable_row(row)
         self._sync_equation_variable_slider_from_current(row)
 
     def _equation_variable_row_values(self, row: int) -> tuple[float, float, float]:
@@ -3205,6 +3338,9 @@ class AdvancedEquationDialog(QDialog):
                 "min_inclusive": self._equation_variable_bound_inclusive(variable_row, VAR_COL_MIN_INCLUSIVE),
                 "max_inclusive": self._equation_variable_bound_inclusive(variable_row, VAR_COL_MAX_INCLUSIVE),
             }
+            precision = self._table_row_precision(self.equation_variable_table, variable_row)
+            if precision is not None:
+                domain[axis]["precision"] = int(precision)
         self._set_equation_domain(row, domain)
         if getattr(self, "_shared_domain_axes", set()):
             self._set_shared_domain_axes(set(self._shared_domain_axes), domain)
