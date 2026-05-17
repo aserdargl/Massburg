@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QSlider,
     QSpinBox,
@@ -336,20 +337,27 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _build_ui(self):
-        layout = QHBoxLayout(self)
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(5, 5, 5, 5)
         layout.setSpacing(5)
 
+        layout.addWidget(self._build_studio_header())
+        layout.addWidget(self._build_workspace_toolbar())
+
+        self.equation_type_panel = self._build_equation_type_panel()
+        layout.addWidget(self.equation_type_panel)
+
+        content_layout = QHBoxLayout()
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(5)
+
         top = QFrame()
         top.setObjectName("AdvancedPanel")
-        top.setFixedWidth(560)
-        top.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        top.setFixedWidth(390)
+        top.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         top_layout = QVBoxLayout(top)
         top_layout.setContentsMargins(5, 4, 5, 5)
         top_layout.setSpacing(4)
-
-        self.equation_type_panel = self._build_equation_type_panel()
-        top_layout.addWidget(self.equation_type_panel)
 
         equation_row = QVBoxLayout()
         equation_row.setContentsMargins(0, 0, 0, 0)
@@ -373,7 +381,7 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)
         self.equation_table.setColumnWidth(EQ_COL_COLOR, 20)
         self.equation_table.setColumnWidth(EQ_COL_VISIBLE, 24)
-        self.equation_table.setColumnWidth(EQ_COL_NAME, 65)
+        self.equation_table.setColumnWidth(EQ_COL_NAME, 55)
         self.equation_table.setMinimumHeight(90)
         self.equation_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.equation_table.setItemDelegate(AdvancedEquationDelegate(self.equation_table))
@@ -623,13 +631,72 @@ class AdvancedEquationDialog(QDialog):
         self.status.setFixedHeight(20)
         plot_layout.addWidget(self.status)
 
-        layout.addWidget(plot_panel, 1)
-        layout.addWidget(top, 0)
+        left_scroll = QScrollArea()
+        left_scroll.setObjectName("AdvancedLeftScroll")
+        left_scroll.setWidgetResizable(True)
+        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        left_scroll.setWidget(top)
+        left_scroll.setFixedWidth(405)
+        content_layout.addWidget(left_scroll, 0)
+        content_layout.addWidget(plot_panel, 1)
+        layout.addLayout(content_layout, 1)
 
         self._redraw_timer = QTimer(self)
         self._redraw_timer.setSingleShot(True)
         self._redraw_timer.setInterval(0)
         self._redraw_timer.timeout.connect(self._redraw_plot)
+
+    def _build_studio_header(self) -> QFrame:
+        header = QFrame()
+        header.setObjectName("AdvancedStudioHeader")
+        header.setFixedHeight(64)
+        header_layout = QHBoxLayout(header)
+        header_layout.setContentsMargins(14, 7, 14, 7)
+        header_layout.setSpacing(8)
+
+        title_block = QVBoxLayout()
+        title_block.setContentsMargins(0, 0, 0, 0)
+        title_block.setSpacing(0)
+        title = QLabel("Maßburg")
+        title.setObjectName("AdvancedStudioTitle")
+        subtitle = QLabel("Equation driven structure and graph design studio")
+        subtitle.setObjectName("AdvancedStudioSubtitle")
+        title_block.addWidget(title)
+        title_block.addWidget(subtitle)
+        header_layout.addLayout(title_block, 1)
+
+        for text, style_id, width in (
+            ("Science", "HeaderScienceButton", 88),
+            ("About", "HeaderAboutButton", 78),
+            ("EN", "HeaderEnglishButton", 58),
+            ("TR", "HeaderTurkishButton", 58),
+        ):
+            button = QPushButton(text)
+            button.setObjectName("HeaderWarmButton")
+            button.setProperty("buttonStyleId", style_id)
+            button.setFixedSize(width, 40)
+            header_layout.addWidget(button)
+        return header
+
+    def _build_workspace_toolbar(self) -> QFrame:
+        toolbar = QFrame()
+        toolbar.setObjectName("AdvancedWorkspaceToolbar")
+        toolbar_layout = QHBoxLayout(toolbar)
+        toolbar_layout.setContentsMargins(8, 7, 8, 7)
+        toolbar_layout.setSpacing(8)
+        for index, name in enumerate(
+            ("Equation", "Explicit", "Implicit", "Parametric", "Polar", "Regions")
+        ):
+            button = QPushButton(name)
+            button.setObjectName("WorkspaceModeButton")
+            button.setProperty("buttonStyleId", f"WorkspaceMode_{index + 1}_{name}")
+            button.setCheckable(True)
+            button.setFixedSize(98, 34)
+            if index == 0:
+                button.setChecked(True)
+            toolbar_layout.addWidget(button)
+        toolbar_layout.addStretch(1)
+        return toolbar
 
     def eventFilter(self, watched, event):
         if self._handle_graph_arrow_key_event(watched, event):
@@ -782,10 +849,9 @@ class AdvancedEquationDialog(QDialog):
         panel_layout.setContentsMargins(5, 4, 5, 5)
         panel_layout.setSpacing(4)
 
-        button_grid = QGridLayout()
-        button_grid.setContentsMargins(0, 0, 0, 0)
-        button_grid.setHorizontalSpacing(4)
-        button_grid.setVerticalSpacing(4)
+        button_row = QHBoxLayout()
+        button_row.setContentsMargins(0, 0, 0, 0)
+        button_row.setSpacing(5)
         self.equation_type_group = QButtonGroup(self)
         self.equation_type_group.setExclusive(True)
         self.equation_type_buttons = {}
@@ -795,14 +861,16 @@ class AdvancedEquationDialog(QDialog):
             style_name = "".join(ch for ch in name if ch.isalnum())
             button.setProperty("buttonStyleId", f"EquationType_{index + 1}_{style_name}")
             button.setCheckable(True)
-            button.setFixedSize(170, 25)
+            button_width = max(72, min(150, 58 + len(name) * 5))
+            button.setFixedSize(button_width, 32)
             button.setToolTip(name)
             self.equation_type_group.addButton(button)
             self.equation_type_buttons[name] = button
-            button_grid.addWidget(button, index // 3, index % 3)
+            button_row.addWidget(button)
+        button_row.addStretch(1)
         self.equation_type_buttons["Explicit"].setChecked(True)
         self.equation_type_group.buttonClicked.connect(lambda button: self._set_equation_type(str(button.text())))
-        panel_layout.addLayout(button_grid)
+        panel_layout.addLayout(button_row)
 
         self.equation_type_stack = QStackedWidget()
         self.equation_type_stack.setObjectName("AdvancedEquationTypeStack")
@@ -1139,19 +1207,71 @@ class AdvancedEquationDialog(QDialog):
         self.setStyleSheet(
             """
             QDialog#AdvancedEquationDialog {
-                background: #F4FBFF;
+                background: #FFF8E8;
                 font-family: "Segoe UI";
                 font-size: 10pt;
             }
-            QFrame#AdvancedPanel {
-                background: #F8FAFC;
-                border: 1px solid #B7D4E8;
+            QFrame#AdvancedStudioHeader {
+                background: #123945;
+                border: 1px solid #B89C45;
                 border-radius: 5px;
             }
-            QFrame#AdvancedEquationTypePanel {
-                background: #FFFFFF;
-                border: 1px solid #B7D4E8;
+            QLabel#AdvancedStudioTitle {
+                color: #FFFFFF;
+                font-size: 17pt;
+                font-weight: 700;
+            }
+            QLabel#AdvancedStudioSubtitle {
+                color: #DDEAF0;
+                font-size: 9pt;
+            }
+            QPushButton#HeaderWarmButton {
+                background: #2E5278;
+                border: 1px solid rgba(255, 255, 255, 70);
                 border-radius: 5px;
+                color: #FFFFFF;
+                padding: 0;
+            }
+            QPushButton#HeaderWarmButton:hover {
+                background: #3B6593;
+            }
+            QFrame#AdvancedWorkspaceToolbar,
+            QFrame#AdvancedEquationTypePanel {
+                background: #FFFDF4;
+                border: 1px solid #D8BC67;
+                border-radius: 7px;
+            }
+            QPushButton#WorkspaceModeButton {
+                min-height: 34px;
+                max-height: 34px;
+                border: 1px solid #A8B6C8;
+                border-radius: 5px;
+                padding: 0;
+                background: #F3F7FC;
+                color: #111827;
+                font-size: 9pt;
+            }
+            QPushButton#WorkspaceModeButton:hover {
+                background: #EAF4FF;
+                border-color: #7EA6D9;
+            }
+            QPushButton#WorkspaceModeButton:checked {
+                background: #2F557F;
+                border-color: #2F557F;
+                color: #FFFFFF;
+                font-weight: 600;
+            }
+            QScrollArea#AdvancedLeftScroll {
+                background: transparent;
+                border: none;
+            }
+            QScrollArea#AdvancedLeftScroll > QWidget > QWidget {
+                background: transparent;
+            }
+            QFrame#AdvancedPanel {
+                background: #FFFDF4;
+                border: 1px solid #D8BC67;
+                border-radius: 7px;
             }
             QPushButton#EquationTypeButton {
                 min-height: 25px;
@@ -1161,7 +1281,7 @@ class AdvancedEquationDialog(QDialog):
                 padding: 0;
                 background: #F3F7FC;
                 color: #111827;
-                font-size: 8pt;
+                font-size: 9pt;
             }
             QPushButton#EquationTypeButton:hover {
                 background: #EAF4FF;
