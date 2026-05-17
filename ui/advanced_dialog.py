@@ -872,26 +872,6 @@ class AdvancedEquationDialog(QDialog):
         button_scroll.setFixedHeight(42)
         button_scroll.setWidget(button_strip)
         panel_layout.addWidget(button_scroll)
-
-        self.equation_type_stack = QStackedWidget()
-        self.equation_type_stack.setObjectName("AdvancedEquationTypeStack")
-        self.equation_type_pages = {}
-        for name, schema in EQUATION_TYPE_DEFINITIONS:
-            page = QFrame()
-            page.setObjectName("AdvancedEquationTypePage")
-            page_layout = QHBoxLayout(page)
-            page_layout.setContentsMargins(5, 3, 5, 3)
-            page_layout.setSpacing(6)
-            name_label = QLabel(name)
-            name_label.setObjectName("AdvancedEquationTypeName")
-            schema_label = QLabel(schema)
-            schema_label.setObjectName("AdvancedEquationTypeSchema")
-            page_layout.addWidget(name_label)
-            page_layout.addWidget(schema_label, 1)
-            self.equation_type_stack.addWidget(page)
-            self.equation_type_pages[name] = page
-        self.equation_type_stack.setFixedHeight(29)
-        panel_layout.addWidget(self.equation_type_stack)
         return panel
 
     def _build_graph_mode_toolbar(self) -> QHBoxLayout:
@@ -1081,9 +1061,6 @@ class AdvancedEquationDialog(QDialog):
             name = "Explicit"
         button = self.equation_type_buttons[name]
         button.setChecked(True)
-        page = self.equation_type_pages.get(name)
-        if page is not None:
-            self.equation_type_stack.setCurrentWidget(page)
         if name == "Implicit":
             self.btn_mode_implicit.setChecked(True)
         elif name == "Explicit" and self.btn_mode_implicit.isChecked():
@@ -1284,20 +1261,6 @@ class AdvancedEquationDialog(QDialog):
             }
             QPushButton#EquationTypeButton:pressed {
                 background: #244A72;
-            }
-            QStackedWidget#AdvancedEquationTypeStack,
-            QFrame#AdvancedEquationTypePage {
-                background: transparent;
-                border: none;
-            }
-            QLabel#AdvancedEquationTypeName {
-                color: #0F172A;
-                font-size: 9pt;
-                font-weight: 600;
-            }
-            QLabel#AdvancedEquationTypeSchema {
-                color: #475569;
-                font-size: 9pt;
             }
             QLabel#AdvancedLabel,
             QLabel#AdvancedStatus {
