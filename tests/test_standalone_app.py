@@ -481,6 +481,9 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("QFrame#AdvancedEquationAngleCluster", source)
         self.assertIn("QFrame#AdvancedImplicitGenerateCluster", source)
         self.assertIn("QFrame#AdvancedEquationGenerateCluster", source)
+        self.assertIn("cluster.setFrameShape(QFrame.Shape.StyledPanel)", source)
+        self.assertIn("cluster_layout.setContentsMargins(6, 4, 6, 4)", source)
+        self.assertIn("layout.setContentsMargins(6, 4, 6, 4)", source)
         button_block = source[source.index('equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationEditCluster"'):source.index("equation_row.addLayout(equation_buttons)")]
         expected_order = [
             "AdvancedEquationEditCluster",
@@ -535,7 +538,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertEqual(file_positions, sorted(file_positions))
         self.assertNotIn("AdvancedPlotFileToolbar", source)
         self.assertNotIn("plot_file_buttons.addWidget", source)
-        self.assertIn("QWidget#AdvancedGraphViewCluster {\n                background: rgba(255, 255, 255, 96);", source)
+        self.assertIn("QWidget#AdvancedGraphViewCluster {\n                background: rgba(255, 255, 255, 185);", source)
+        self.assertIn("border: 1px solid #CBD5E1", source)
         self.assertIn("QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton {\n                background: rgba(255, 255, 255, 72);", source)
         self.assertNotIn("AdvancedPlotCameraToolbar", source)
         self.assertNotIn("def _is_plot_file_button", source)
@@ -553,7 +557,9 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("plot_area_layout.addWidget(self.plot_camera_toolbar", source)
         graph_view_block = source[source.index("def _build_graph_view_cluster"):source.index("def _make_graph_toolbar_button")]
         self.assertIn("cluster_layout = QGridLayout(self.graph_view_cluster)", graph_view_block)
-        self.assertIn("self.graph_view_cluster.setFixedSize(61, 115)", graph_view_block)
+        self.assertIn("self.graph_view_cluster.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)", graph_view_block)
+        self.assertIn("self.graph_view_cluster.setFixedSize(70, 124)", graph_view_block)
+        self.assertIn("cluster_layout.setContentsMargins(4, 4, 4, 4)", graph_view_block)
         for label in ('"F"', '"B"', '"T"', '"R"', '"L"', '"ISO"'):
             self.assertIn(label, graph_view_block)
         self.assertIn('(("F", "front", "Front view"), ("B", "back", "Back view"))', graph_view_block)

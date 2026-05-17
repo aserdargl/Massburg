@@ -1130,8 +1130,9 @@ class AdvancedEquationDialog(QDialog):
     def _make_equation_button_cluster(self, object_name: str, *buttons: QPushButton) -> QFrame:
         cluster = QFrame()
         cluster.setObjectName(object_name)
+        cluster.setFrameShape(QFrame.Shape.StyledPanel)
         cluster_layout = QHBoxLayout(cluster)
-        cluster_layout.setContentsMargins(4, 3, 4, 3)
+        cluster_layout.setContentsMargins(6, 4, 6, 4)
         cluster_layout.setSpacing(4)
         for button in buttons:
             cluster_layout.addWidget(button)
@@ -1147,8 +1148,9 @@ class AdvancedEquationDialog(QDialog):
     def _build_implicit_generate_cluster(self) -> QFrame:
         cluster = QFrame()
         cluster.setObjectName("AdvancedImplicitGenerateCluster")
+        cluster.setFrameShape(QFrame.Shape.StyledPanel)
         layout = QHBoxLayout(cluster)
-        layout.setContentsMargins(4, 3, 4, 3)
+        layout.setContentsMargins(6, 4, 6, 4)
         layout.setSpacing(4)
         precision_label = QLabel("Prec")
         precision_label.setObjectName("AdvancedLabel")
@@ -1204,9 +1206,10 @@ class AdvancedEquationDialog(QDialog):
     def _build_graph_view_cluster(self):
         self.graph_view_cluster = QWidget()
         self.graph_view_cluster.setObjectName("AdvancedGraphViewCluster")
-        self.graph_view_cluster.setFixedSize(61, 115)
+        self.graph_view_cluster.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.graph_view_cluster.setFixedSize(70, 124)
         cluster_layout = QGridLayout(self.graph_view_cluster)
-        cluster_layout.setContentsMargins(0, 0, 0, 0)
+        cluster_layout.setContentsMargins(4, 4, 4, 4)
         cluster_layout.setHorizontalSpacing(5)
         cluster_layout.setVerticalSpacing(5)
         for row, pair in enumerate((
@@ -1394,8 +1397,8 @@ class AdvancedEquationDialog(QDialog):
             QFrame#AdvancedEquationAngleCluster,
             QFrame#AdvancedImplicitGenerateCluster,
             QFrame#AdvancedEquationGenerateCluster {
-                background: rgba(255, 255, 255, 120);
-                border: 1px solid #D7E3EE;
+                background: rgba(255, 255, 255, 185);
+                border: 1px solid #CBD5E1;
                 border-radius: 6px;
             }
             QScrollArea#AdvancedLeftScroll {
@@ -1493,9 +1496,9 @@ class AdvancedEquationDialog(QDialog):
                 border-color: #476F9B;
             }
             QWidget#AdvancedGraphViewCluster {
-                background: rgba(255, 255, 255, 96);
-                border: 1px solid #D7E3EE;
-                border-radius: 5px;
+                background: rgba(255, 255, 255, 185);
+                border: 1px solid #CBD5E1;
+                border-radius: 6px;
             }
             QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton {
                 background: rgba(255, 255, 255, 72);
