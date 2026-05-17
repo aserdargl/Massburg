@@ -1,13 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtWidgets import QDoubleSpinBox, QSpinBox
-
-
-def _asset_url(path: Path) -> str:
-    return path.resolve().as_uri()
 
 
 def _selector_each(selector: str, suffix: str = "") -> str:
@@ -15,9 +9,6 @@ def _selector_each(selector: str, suffix: str = "") -> str:
 
 
 def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> str:
-    asset_dir = Path(__file__).resolve().parent / "assets"
-    up_icon = _asset_url(asset_dir / "spin-up-blue.svg")
-    down_icon = _asset_url(asset_dir / "spin-down-blue.svg")
     hover_selector = _selector_each(selector, ":hover")
     focus_selector = _selector_each(selector, ":focus")
     up_button_selector = _selector_each(selector, "::up-button")
@@ -46,8 +37,8 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> s
         {up_button_selector} {{
             subcontrol-origin: border;
             subcontrol-position: top right;
-            width: 12px;
-            height: 10px;
+            width: 14px;
+            height: 11px;
             margin: 1px 1px 0 0;
             padding: 0;
             border: none;
@@ -56,22 +47,28 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> s
         {down_button_selector} {{
             subcontrol-origin: border;
             subcontrol-position: bottom right;
-            width: 12px;
-            height: 10px;
+            width: 14px;
+            height: 11px;
             margin: 0 1px 1px 0;
             padding: 0;
             border: none;
             background: transparent;
         }}
         {up_arrow_selector} {{
-            image: url({up_icon});
-            width: 9px;
-            height: 9px;
+            image: none;
+            width: 0;
+            height: 0;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-bottom: 5px solid #2563EB;
         }}
         {down_arrow_selector} {{
-            image: url({down_icon});
-            width: 9px;
-            height: 9px;
+            image: none;
+            width: 0;
+            height: 0;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-top: 5px solid #2563EB;
         }}
         {line_edit_selector} {{
             padding: 0;

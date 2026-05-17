@@ -41,23 +41,23 @@ class StandaloneAppTest(unittest.TestCase):
             "formula_evaluator.py",
             "app_utils.py",
             "widgets.py",
-            "assets/spin-up-blue.svg",
-            "assets/spin-down-blue.svg",
             "assets/massburg_icon.ico",
         ):
             self.assertTrue((ROOT / relative).exists(), relative)
 
-    def test_stepper_style_uses_encoded_file_urls_for_arrows(self):
+    def test_stepper_style_draws_visible_arrows_without_svg_assets(self):
         from widgets import plotter_stepper_style_sheet
 
         style = plotter_stepper_style_sheet("QSpinBox, QDoubleSpinBox")
 
         self.assertIn("background: #FFFFFF", style)
         self.assertIn("border: none", style)
-        self.assertIn("image: url(file:///", style)
-        self.assertIn("spin-up-blue.svg", style)
         self.assertIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
-        self.assertNotIn("url(D:\\", style)
+        self.assertIn("image: none", style)
+        self.assertIn("border-bottom: 5px solid #2563EB", style)
+        self.assertIn("border-top: 5px solid #2563EB", style)
+        self.assertNotIn("image: url(", style)
+        self.assertNotIn("spin-up-blue.svg", style)
 
     def test_equation_bound_columns_stay_tight(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
