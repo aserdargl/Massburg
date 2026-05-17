@@ -2163,7 +2163,12 @@ class AdvancedEquationDialog(QDialog):
                 color="#2563EB",
                 opacity=1.0,
                 smooth_shading=True,
-                show_edges=False,
+                show_edges=True,
+                edge_color="#1E293B",
+                line_width=0.7,
+                ambient=0.28,
+                diffuse=0.78,
+                specular=0.18,
             )
             meshes_added += 1
         if meshes_added <= 0:
