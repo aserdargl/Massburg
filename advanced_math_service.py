@@ -148,7 +148,7 @@ def _expression_with_value_alias_calls(expression: str, callable_aliases: set[st
     class AliasCallRewriter(ast.NodeTransformer):
         def visit_Call(self, node: ast.Call):
             self.generic_visit(node)
-            if isinstance(node.func, ast.Name) and node.func.id in aliases and len(node.args) == 1 and not node.keywords:
+            if isinstance(node.func, ast.Name) and node.func.id in aliases and not node.keywords:
                 return ast.copy_location(ast.Name(id=node.func.id, ctx=ast.Load()), node)
             return node
 
@@ -322,9 +322,12 @@ def evaluate_advanced_implicit(
     expression: str,
     variables: list[AdvancedVariable],
     samples: int = 48,
+    context_overrides: dict | None = None,
+    point_context_overrides: dict | None = None,
+    callable_aliases: set[str] | None = None,
     angle_unit: str = "radian",
 ) -> AdvancedImplicitResult:
-    expression = pythonize_math_expression(expression or "0")
+    expression = _expression_with_value_alias_calls(expression, callable_aliases)
     by_name = {variable.name: variable for variable in variables}
 
     def axis_variable(name: str) -> AdvancedVariable:
@@ -352,6 +355,7 @@ def evaluate_advanced_implicit(
         elif re.match(r"^z\d+$", name):
             context[name] = z_grid
     context.update(_angle_context(angle_unit))
+    context.update(context_overrides or {})
     values = np.asarray(safe_eval_math_expression(expression, context), dtype=float)
     if values.ndim == 0:
         values = np.full_like(x_grid, float(values), dtype=float)
@@ -369,6 +373,7 @@ def evaluate_advanced_implicit(
         elif re.match(r"^z\d+$", name):
             point_context[name] = z_variable.current
     point_context.update(_angle_context(angle_unit))
+    point_context.update(point_context_overrides or {})
     point_value = float(np.asarray(safe_eval_math_expression(expression, point_context), dtype=float).reshape(-1)[0])
     if not math.isfinite(point_value):
         raise ValueError("Current implicit point is not finite.")

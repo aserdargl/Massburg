@@ -142,6 +142,30 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertEqual(result.values.shape, (12, 12, 12))
         self.assertGreater(float(np.nanmax(result.values) - np.nanmin(result.values)), 0.0)
 
+    def test_implicit_equations_can_reference_previous_rows(self):
+        import numpy as np
+
+        from advanced_math_service import AdvancedVariable, evaluate_advanced_implicit
+
+        variables = [
+            AdvancedVariable("x", -1.0, 1.0, 0.0),
+            AdvancedVariable("y", -1.0, 1.0, 0.0),
+            AdvancedVariable("z", -1.0, 1.0, 0.0),
+        ]
+
+        first = evaluate_advanced_implicit("x + y + z", variables, samples=12)
+        second = evaluate_advanced_implicit(
+            "F1(x,y,z) * x",
+            variables,
+            samples=12,
+            context_overrides={"F1": first.values},
+            point_context_overrides={"F1": first.point_value},
+            callable_aliases={"F1"},
+        )
+
+        self.assertTrue(np.allclose(second.values, first.values * first.x_values[:, None, None]))
+        self.assertEqual(second.point_value, 0.0)
+
     def test_variable_open_interval_limits_are_not_sampled(self):
         from advanced_math_service import AdvancedVariable, evaluate_advanced_plot
 
@@ -520,10 +544,20 @@ class StandaloneAppTest(unittest.TestCase):
 
         self.assertIn("class AdvancedImplicitResult", service)
         self.assertIn("def evaluate_advanced_implicit(", service)
+        self.assertIn("context_overrides: dict | None = None", service)
+        self.assertIn("point_context_overrides: dict | None = None", service)
+        self.assertIn("callable_aliases: set[str] | None = None", service)
         self.assertIn('context.update({"x": x_grid, "y": y_grid, "z": z_grid})', service)
+        self.assertIn("context.update(context_overrides or {})", service)
+        self.assertIn("point_context.update(point_context_overrides or {})", service)
         self.assertIn("implicit_alias_names = expression_variable_names(expression)", service)
+        self.assertIn("node.func.id in aliases and not node.keywords", service)
         self.assertIn('re.match(r"^x\\d+$", name)', service)
         self.assertIn('return AdvancedVariable(name=name, minimum=-10.0, maximum=10.0, current=0.0)', service)
+        self.assertIn("aliases = self._equation_aliases([(label, expression) for _row, label, expression in visible_equations])", source)
+        self.assertIn("context_overrides=equation_context", source)
+        self.assertIn("point_context_overrides=point_context", source)
+        self.assertIn("callable_aliases=aliases", source)
 
     def test_buttons_use_dataprep_advanced_style(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")

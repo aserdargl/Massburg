@@ -3810,6 +3810,9 @@ class AdvancedEquationDialog(QDialog):
             warnings = []
         meshes = []
         skipped = []
+        aliases = self._equation_aliases([(label, expression) for _row, label, expression in visible_equations])
+        equation_context = {}
+        point_context = {}
         for row, label, expression in visible_equations:
             try:
                 domain = self._equation_domain(row)
@@ -3818,10 +3821,17 @@ class AdvancedEquationDialog(QDialog):
                     expression,
                     implicit_variables,
                     samples=samples,
+                    context_overrides=equation_context,
+                    point_context_overrides=point_context,
+                    callable_aliases=aliases,
                     angle_unit=self._angle_unit(),
                 )
                 values = np.where(np.isfinite(result.values), result.values, np.nan)
                 values = self._apply_implicit_domain(values, result, domain)
+                symbol = advanced_equation_symbol(label)
+                if symbol:
+                    equation_context[symbol] = values
+                    point_context[symbol] = result.point_value
                 finite_values = values[np.isfinite(values)]
                 if finite_values.size <= 0:
                     raise ValueError("No finite implicit values in the current domain.")
@@ -4045,6 +4055,9 @@ class AdvancedEquationDialog(QDialog):
         first_result = None
         status_parts = []
         skipped_parts = []
+        aliases = self._equation_aliases([(label, expression) for _row, label, expression in visible_equations])
+        equation_context = {}
+        point_context = {}
         for row, label, expression in visible_equations:
             try:
                 domain = self._equation_domain(row)
@@ -4053,12 +4066,19 @@ class AdvancedEquationDialog(QDialog):
                     expression,
                     implicit_variables,
                     samples=self._implicit_resolution(),
+                    context_overrides=equation_context,
+                    point_context_overrides=point_context,
+                    callable_aliases=aliases,
                     angle_unit=self._angle_unit(),
                 )
                 if first_result is None:
                     first_result = result
                 values = np.where(np.isfinite(result.values), result.values, np.nan)
                 values = self._apply_implicit_domain(values, result, domain)
+                symbol = advanced_equation_symbol(label)
+                if symbol:
+                    equation_context[symbol] = values
+                    point_context[symbol] = result.point_value
                 finite_values = values[np.isfinite(values)]
                 if finite_values.size <= 0:
                     continue
