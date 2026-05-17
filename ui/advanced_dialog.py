@@ -103,17 +103,17 @@ ADVANCED_EXAMPLE_DEFAULTS = {
     "Explicit": {
         "equations": [{"label": "F(x,y)", "expression": "sin(x)*cos(y)", "range_min": -1.0, "range_max": 1.0}],
         "variables": [
-            {"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 2},
-            {"name": "y", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 2},
+            {"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 0},
+            {"name": "y", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 0},
         ],
         "plot_mode": "3D",
     },
     "Implicit": {
         "equations": [{"label": "Gyroid(x,y,z)", "expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", "range_min": -10.0, "range_max": 10.0}],
         "variables": [
-            {"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
-            {"name": "y", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
-            {"name": "z", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
+            {"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
+            {"name": "y", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
+            {"name": "z", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
         ],
         "plot_mode": "Implicit",
         "implicit": {"expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", "iso": 0.0, "thickness": 0.0, "resolution": IMPLICIT_RESOLUTION_PRESETS["Med"]},
@@ -124,35 +124,35 @@ ADVANCED_EXAMPLE_DEFAULTS = {
             {"label": "y(t)", "expression": "sin(t)", "range_min": -1.0, "range_max": 1.0},
             {"label": "z(t)", "expression": "t/6.28", "range_min": -1.0, "range_max": 1.0},
         ],
-        "variables": [{"name": "t", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2}],
+        "variables": [{"name": "t", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0}],
         "plot_mode": "2D",
     },
     "Parametric Surface": {
         "equations": [{"label": "z(u,v)", "expression": "sin(u)*cos(v)", "range_min": -1.0, "range_max": 1.0}],
         "variables": [
-            {"name": "u", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
-            {"name": "v", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
+            {"name": "u", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
+            {"name": "v", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
         ],
         "plot_mode": "3D",
     },
     "Polar/Cylindrical": {
         "equations": [{"label": "r(theta)", "expression": "1+0.35*cos(6*theta)", "range_min": 0.0, "range_max": 1.5}],
-        "variables": [{"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 0.0, "precision": 2}],
+        "variables": [{"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 0.0, "precision": 0}],
         "plot_mode": "2D",
     },
     "Spherical": {
         "equations": [{"label": "r(theta,phi)", "expression": "1+0.25*sin(3*theta)*cos(2*phi)", "range_min": 0.0, "range_max": 1.5}],
         "variables": [
-            {"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 1.57, "precision": 2},
-            {"name": "phi", "minimum": 0.0, "maximum": 3.14, "current": 1.57, "precision": 2},
+            {"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 1.57, "precision": 0},
+            {"name": "phi", "minimum": 0.0, "maximum": 3.14, "current": 1.57, "precision": 0},
         ],
         "plot_mode": "3D",
     },
     "Inequality/Region": {
         "equations": [{"label": "Region(x,y)", "expression": "where(x*x+y*y<25, 1, 0)", "range_min": 0.5, "range_max": 1.5}],
         "variables": [
-            {"name": "x", "minimum": -8.0, "maximum": 8.0, "current": 0.0, "precision": 2},
-            {"name": "y", "minimum": -8.0, "maximum": 8.0, "current": 0.0, "precision": 2},
+            {"name": "x", "minimum": -8.0, "maximum": 8.0, "current": 0.0, "precision": 0},
+            {"name": "y", "minimum": -8.0, "maximum": 8.0, "current": 0.0, "precision": 0},
         ],
         "plot_mode": "3D",
     },
@@ -161,12 +161,12 @@ ADVANCED_EXAMPLE_DEFAULTS = {
             {"label": "F(x)", "expression": "sin(x)", "range_min": -1.0, "range_max": 1.0},
             {"label": "G(x)", "expression": "0.25*x", "range_min": -1.0, "range_max": 1.0},
         ],
-        "variables": [{"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2}],
+        "variables": [{"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0}],
         "plot_mode": "2D",
     },
     "Differential/ODE": {
         "equations": [{"label": "y(x)", "expression": "exp(-0.2*x)*sin(x)", "range_min": -1.0, "range_max": 1.0}],
-        "variables": [{"name": "x", "minimum": 0.0, "maximum": 12.0, "current": 2.0, "precision": 2}],
+        "variables": [{"name": "x", "minimum": 0.0, "maximum": 12.0, "current": 2.0, "precision": 0}],
         "plot_mode": "2D",
     },
 }

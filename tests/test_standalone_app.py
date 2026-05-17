@@ -48,6 +48,16 @@ class StandaloneAppTest(unittest.TestCase):
         ):
             self.assertTrue((ROOT / relative).exists(), relative)
 
+    def test_default_precision_values_are_zero(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        default_tabs = source[source.index("ADVANCED_EXAMPLE_DEFAULTS = {"):source.index("EQ_COL_PRECISION = 0")]
+        self.assertIn('"precision": 0', default_tabs)
+        self.assertNotIn('"precision": 2', default_tabs)
+        self.assertIn("precision = CompactButtonStepper(0, 12, 0)", source)
+        self.assertIn('variable.get("precision", 0)', source)
+        self.assertIn('equation.get("range_precision", 0)', source)
+
     def test_stepper_style_draws_visible_arrows_without_svg_assets(self):
         from widgets import plotter_stepper_style_sheet
 
