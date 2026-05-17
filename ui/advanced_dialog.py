@@ -1583,7 +1583,8 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setCellWidget(row, 4, precision)
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setRange(0, SLIDER_STEPS)
-        slider.setTracking(True)
+        slider.setTracking(False)
+        slider.sliderMoved.connect(partial(self._on_slider_moved, row))
         slider.valueChanged.connect(partial(self._on_slider_changed, row))
         self.variable_table.setCellWidget(row, 5, slider)
         self.variable_table.setRowHeight(row, ADVANCED_STEPPER_HEIGHT)
@@ -2253,6 +2254,12 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _on_slider_changed(self, row: int, value: int):
+        self._set_current_from_slider(row, value, schedule=True)
+
+    def _on_slider_moved(self, row: int, value: int):
+        self._set_current_from_slider(row, value, schedule=False)
+
+    def _set_current_from_slider(self, row: int, value: int, *, schedule: bool):
         if self._syncing_controls:
             return
         minimum, maximum, _current = self._row_values(row)
@@ -2264,7 +2271,8 @@ class AdvancedEquationDialog(QDialog):
             self._set_current_value(row, current)
         finally:
             self._syncing_controls = False
-        self._schedule_redraw(preserve_view=True)
+        if schedule:
+            self._schedule_redraw(preserve_view=True)
 
     def _sync_slider_from_current(self, row: int):
         slider = self._slider_at(row)
