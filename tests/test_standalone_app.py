@@ -179,6 +179,18 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertEqual(file_positions, sorted(file_positions))
         self.assertIn("Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight", source)
 
+    def test_graph_view_buttons_live_on_plot_bottom_right(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn('self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")', source)
+        self.assertIn("plot_camera_buttons.addWidget(self.graph_view_cluster)", source)
+        self.assertIn("plot_camera_buttons.addLayout(self._build_graph_detail_toolbar())", source)
+        self.assertIn("plot_camera_buttons.addWidget(self.graph_arrow_cluster)", source)
+        self.assertIn("plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight)", source)
+        self.assertNotIn("graph_control_row.addWidget(self.graph_view_cluster", source)
+        self.assertNotIn("graph_help_block.addLayout(graph_control_row)", source)
+        self.assertNotIn("toolbar.addStretch(1)", source)
+
     def test_equation_colors_store_alpha_and_apply_to_all(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 

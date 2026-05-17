@@ -496,12 +496,6 @@ class AdvancedEquationDialog(QDialog):
 
         self._build_graph_view_cluster()
         self._build_graph_arrow_cluster()
-        graph_control_row = QHBoxLayout()
-        graph_control_row.setContentsMargins(0, 0, 0, 0)
-        graph_control_row.setSpacing(5)
-        graph_control_row.addWidget(self.graph_view_cluster, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
-        graph_control_row.addLayout(self._build_graph_detail_toolbar(), 1)
-        graph_control_row.addWidget(self.graph_arrow_cluster, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
 
         self.help_box = QTextEdit()
         self.help_box.setObjectName("AdvancedHelpBox")
@@ -521,7 +515,6 @@ class AdvancedEquationDialog(QDialog):
         graph_help_block = QVBoxLayout()
         graph_help_block.setContentsMargins(0, 0, 0, 0)
         graph_help_block.setSpacing(0)
-        graph_help_block.addLayout(graph_control_row)
         graph_help_block.addWidget(self.help_box)
         top_layout.addLayout(graph_help_block)
 
@@ -581,6 +574,16 @@ class AdvancedEquationDialog(QDialog):
         plot_file_buttons.addWidget(self.btn_save_advanced)
         plot_file_buttons.addWidget(self.btn_save_advanced_as)
         plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+
+        self.plot_camera_toolbar = QWidget()
+        self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")
+        plot_camera_buttons = QHBoxLayout(self.plot_camera_toolbar)
+        plot_camera_buttons.setContentsMargins(5, 4, 5, 4)
+        plot_camera_buttons.setSpacing(5)
+        plot_camera_buttons.addWidget(self.graph_view_cluster)
+        plot_camera_buttons.addLayout(self._build_graph_detail_toolbar())
+        plot_camera_buttons.addWidget(self.graph_arrow_cluster)
+        plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight)
         plot_layout.addWidget(plot_area, 1)
 
         self.status = QLabel("")
@@ -776,7 +779,6 @@ class AdvancedEquationDialog(QDialog):
         toolbar.addWidget(self.btn_iso_view, 0, Qt.AlignmentFlag.AlignBottom)
         toolbar.addWidget(self.btn_fit_view, 0, Qt.AlignmentFlag.AlignBottom)
         toolbar.addWidget(self.btn_reset_view, 0, Qt.AlignmentFlag.AlignBottom)
-        toolbar.addStretch(1)
 
         self._sync_graph_toolbar_state()
         return toolbar
@@ -1025,7 +1027,8 @@ class AdvancedEquationDialog(QDialog):
                 background: transparent;
                 border: none;
             }
-            QWidget#AdvancedPlotFileToolbar {
+            QWidget#AdvancedPlotFileToolbar,
+            QWidget#AdvancedPlotCameraToolbar {
                 background: rgba(255, 255, 255, 210);
                 border: 1px solid #D7E3EE;
                 border-radius: 5px;
