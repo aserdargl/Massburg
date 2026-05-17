@@ -298,10 +298,10 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("def _build_graph_mode_toolbar", source)
         top_settings_block = source[source.index("def _build_top_settings_toolbar"):source.index("def _angle_unit")]
         expected_graph_order = [
-            "btn_matplot_engine",
-            "btn_pyvista_engine",
             "btn_mode_2d",
             "btn_mode_3d",
+            "btn_matplot_engine",
+            "btn_pyvista_engine",
             "btn_show_point",
             "btn_angle_degree",
             "btn_angle_radian",
