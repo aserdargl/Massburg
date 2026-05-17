@@ -267,18 +267,19 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('button.setProperty("equationTypeName", name)', source)
         self.assertIn("button.setFixedSize(100, 34)", source)
         for style_id, color in (
-            ("EquationType_1_Explicit", "#EAF4FF"),
-            ("EquationType_2_Implicit", "#EEF2FF"),
-            ("EquationType_3_ParametricCurve", "#ECFDF5"),
-            ("EquationType_4_ParametricSurface", "#F0FDFA"),
-            ("EquationType_5_PolarCylindrical", "#FFF7ED"),
-            ("EquationType_6_Spherical", "#FDF4FF"),
-            ("EquationType_7_InequalityRegion", "#FEF2F2"),
-            ("EquationType_8_SystemIntersection", "#F5F3FF"),
-            ("EquationType_9_DifferentialODE", "#F0F9FF"),
+            ("EquationType_1_Explicit", "#2F80ED"),
+            ("EquationType_2_Implicit", "#6D5BD0"),
+            ("EquationType_3_ParametricCurve", "#1F9D55"),
+            ("EquationType_4_ParametricSurface", "#008C95"),
+            ("EquationType_5_PolarCylindrical", "#F97316"),
+            ("EquationType_6_Spherical", "#C026D3"),
+            ("EquationType_7_InequalityRegion", "#DC2626"),
+            ("EquationType_8_SystemIntersection", "#7C3AED"),
+            ("EquationType_9_DifferentialODE", "#0EA5E9"),
         ):
             self.assertIn(f'QPushButton#EquationTypeButton[buttonStyleId="{style_id}"]', source)
             self.assertIn(f"background: {color};", source)
+        self.assertIn("QPushButton#EquationTypeButton:checked {\n                background: #111827;", source)
         self.assertIn('self._set_equation_type(str(button.property("equationTypeName") or button.text()), load_example=True)', source)
         self.assertNotIn("self.equation_type_stack = QStackedWidget()", source)
         self.assertNotIn("AdvancedEquationTypeSchema", source)
