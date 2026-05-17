@@ -1044,24 +1044,6 @@ class AdvancedEquationDialog(QDialog):
         self.pyvista_plotter.set_background("white")
         return self.pyvista_plotter
 
-    def _fit_current_graph_view(self):
-        current = self.plot_stack.currentWidget()
-        if current is self.plot_widget:
-            self.plot_widget.enableAutoRange()
-        elif current is self.matplot_canvas:
-            self._redraw_plot()
-        elif current is self.pyvista_widget:
-            self._redraw_plot()
-
-    def _reset_current_graph_view(self):
-        current = self.plot_stack.currentWidget()
-        if current is self.plot_widget:
-            self.plot_widget.enableAutoRange()
-        elif current is self.matplot_canvas:
-            self._set_graph_camera_view("iso")
-        elif current is self.pyvista_widget:
-            self._set_graph_camera_view("iso")
-
     @staticmethod
     def _graph_camera_angles(view_key: str) -> tuple[float, float]:
         return {
@@ -1080,7 +1062,22 @@ class AdvancedEquationDialog(QDialog):
         self._matplot_view_azim = azimuth
         if self._equation_type() != "Implicit":
             self.btn_mode_3d.setChecked(True)
-        self._redraw_plot()
+        self._apply_current_graph_camera_view()
+
+    def _apply_current_graph_camera_view(self):
+        current = self.plot_stack.currentWidget()
+        if current is self.matplot_canvas and self.matplot_figure.axes:
+            axes = self.matplot_figure.axes[0]
+            if hasattr(axes, "view_init"):
+                axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)
+                self.matplot_canvas.draw_idle()
+                return
+        if current is self.pyvista_widget and self.pyvista_plotter is not None:
+            self._apply_pyvista_camera()
+            self.pyvista_plotter.render()
+            return
+        if self._plot_mode() in {"3D", "Implicit"}:
+            self._redraw_plot()
 
     def _set_dialog_style(self):
         self.setStyleSheet(
