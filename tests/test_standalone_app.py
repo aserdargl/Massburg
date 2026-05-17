@@ -283,18 +283,25 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("layout.addWidget(self._build_top_settings_toolbar())", source)
         self.assertIn("QFrame#AdvancedTopSettingsToolbar", source)
 
-        button_block = source[source.index("equation_buttons.addWidget(self.btn_add_equation)"):source.index("equation_row.addLayout(equation_buttons)")]
+        self.assertIn("def _make_equation_button_cluster(self, object_name: str, *buttons: QPushButton) -> QFrame:", source)
+        self.assertIn("QFrame#AdvancedEquationEditCluster", source)
+        self.assertIn("QFrame#AdvancedEquationAngleCluster", source)
+        self.assertIn("QFrame#AdvancedEquationGenerateCluster", source)
+        button_block = source[source.index('equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationEditCluster"'):source.index("equation_row.addLayout(equation_buttons)")]
         expected_order = [
+            "AdvancedEquationEditCluster",
             "btn_add_equation",
             "btn_remove_equation",
+            "AdvancedEquationAngleCluster",
             "btn_angle_degree",
             "btn_angle_radian",
             "btn_angle_gradian",
+            "AdvancedEquationGenerateCluster",
             "btn_generate_graph",
         ]
         positions = [button_block.index(name) for name in expected_order]
         self.assertEqual(positions, sorted(positions))
-        self.assertLess(button_block.index("equation_buttons.addStretch(1)"), button_block.index("equation_buttons.addWidget(self.btn_generate_graph)"))
+        self.assertLess(button_block.index("equation_buttons.addStretch(1)"), button_block.index("AdvancedEquationGenerateCluster"))
         for graph_button in ("btn_matplot_engine", "btn_pyvista_engine", "btn_show_point"):
             self.assertNotIn(f"equation_buttons.addWidget(self.{graph_button})", source)
         self.assertNotIn("controls.addLayout(self._build_graph_mode_toolbar())", source)

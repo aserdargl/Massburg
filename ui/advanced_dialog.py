@@ -422,13 +422,12 @@ class AdvancedEquationDialog(QDialog):
         self.btn_remove_equation.setFixedSize(25, 25)
         self.btn_remove_equation.setToolTip("Delete selected equation")
         self.btn_remove_equation.clicked.connect(self._remove_selected_equation)
-        equation_buttons.addWidget(self.btn_add_equation)
-        equation_buttons.addWidget(self.btn_remove_equation)
-        equation_buttons.addWidget(self.btn_angle_degree)
-        equation_buttons.addWidget(self.btn_angle_radian)
-        equation_buttons.addWidget(self.btn_angle_gradian)
+        equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationEditCluster", self.btn_add_equation, self.btn_remove_equation))
+        equation_buttons.addWidget(
+            self._make_equation_button_cluster("AdvancedEquationAngleCluster", self.btn_angle_degree, self.btn_angle_radian, self.btn_angle_gradian)
+        )
         equation_buttons.addStretch(1)
-        equation_buttons.addWidget(self.btn_generate_graph)
+        equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationGenerateCluster", self.btn_generate_graph))
         equation_row.addLayout(equation_buttons)
 
         self._add_equation_row("F(x)", "sin(x)")
@@ -884,6 +883,16 @@ class AdvancedEquationDialog(QDialog):
         row.addStretch(1)
         return toolbar
 
+    def _make_equation_button_cluster(self, object_name: str, *buttons: QPushButton) -> QFrame:
+        cluster = QFrame()
+        cluster.setObjectName(object_name)
+        cluster_layout = QHBoxLayout(cluster)
+        cluster_layout.setContentsMargins(4, 3, 4, 3)
+        cluster_layout.setSpacing(4)
+        for button in buttons:
+            cluster_layout.addWidget(button)
+        return cluster
+
     def _angle_unit(self) -> str:
         if getattr(self, "btn_angle_degree", None) is not None and self.btn_angle_degree.isChecked():
             return "degree"
@@ -1119,6 +1128,13 @@ class AdvancedEquationDialog(QDialog):
                 background: #FFFDF4;
                 border: 1px solid #D8BC67;
                 border-radius: 7px;
+            }
+            QFrame#AdvancedEquationEditCluster,
+            QFrame#AdvancedEquationAngleCluster,
+            QFrame#AdvancedEquationGenerateCluster {
+                background: rgba(255, 255, 255, 120);
+                border: 1px solid #D7E3EE;
+                border-radius: 6px;
             }
             QScrollArea#AdvancedLeftScroll {
                 background: transparent;
