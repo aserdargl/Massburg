@@ -181,6 +181,7 @@ EQ_ROLE_COLOR = int(Qt.ItemDataRole.UserRole)
 EQ_ROLE_VISIBLE = int(Qt.ItemDataRole.UserRole) + 1
 EQ_ROLE_DOMAIN = int(Qt.ItemDataRole.UserRole) + 2
 EQ_ROLE_PRECISION = int(Qt.ItemDataRole.UserRole) + 3
+EQ_ROLE_STL_ROLE = int(Qt.ItemDataRole.UserRole) + 4
 EQ_COLORED_COLUMNS = {
     EQ_COL_NAME,
     EQ_COL_EXPRESSION,
@@ -435,10 +436,10 @@ class STLSettingsDialog(QDialog):
         self.watertight_check = QCheckBox("Close/cap mesh when possible")
         self.watertight_check.setObjectName("STLWatertightCheck")
         self.watertight_check.setChecked(bool(watertight))
-        self.fill_between_check = QCheckBox("Fill between surface pairs")
+        self.fill_between_check = QCheckBox("Fill between / thickness volume")
         self.fill_between_check.setObjectName("STLFillBetweenCheck")
         self.fill_between_check.setChecked(bool(fill_between))
-        self.fill_between_check.setToolTip("For 3D surface equations, build a closed volume between each pair of visible surfaces.")
+        self.fill_between_check.setToolTip("For 3D surfaces: use Lower/Upper row roles when set; otherwise use Thickness to create a closed volume.")
         self.resolution_spin = CompactButtonStepper(20, 180, max(20, min(180, int(resolution))))
         self.resolution_spin.setObjectName("STLCompactStepper")
         self.resolution_spin.setRange(20, 180)
@@ -2201,6 +2202,7 @@ class AdvancedEquationDialog(QDialog):
         name_item.setData(EQ_ROLE_VISIBLE, True)
         name_item.setData(EQ_ROLE_DOMAIN, self._shared_domain_for_new_equation())
         name_item.setData(EQ_ROLE_PRECISION, None)
+        name_item.setData(EQ_ROLE_STL_ROLE, "auto")
         name_item.setToolTip("Right-click this row for color and active/passive settings")
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
@@ -2273,6 +2275,13 @@ class AdvancedEquationDialog(QDialog):
             action.setCheckable(True)
             action.setChecked(current_precision == decimals)
             action.triggered.connect(lambda _checked=False, value=decimals, selected_row=row: self._set_table_row_precision(self.equation_table, selected_row, value))
+        stl_role_menu = menu.addMenu("STL Role")
+        current_stl_role = self._equation_stl_role(row)
+        for role, text in (("auto", "Auto"), ("lower", "Lower"), ("upper", "Upper")):
+            action = stl_role_menu.addAction(text)
+            action.setCheckable(True)
+            action.setChecked(current_stl_role == role)
+            action.triggered.connect(lambda _checked=False, selected_role=role, selected_row=row: self._set_equation_stl_role(selected_row, selected_role))
         menu.exec(self.equation_table.viewport().mapToGlobal(pos))
 
     def _choose_equation_row_color(self, row: int):
@@ -2550,6 +2559,23 @@ class AdvancedEquationDialog(QDialog):
             self._apply_equation_row_color(row, self._equation_color(row))
         self._schedule_redraw()
 
+    def _equation_stl_role(self, row: int) -> str:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        value = str(item.data(EQ_ROLE_STL_ROLE) if item is not None else "auto").strip().lower()
+        return value if value in {"auto", "lower", "upper"} else "auto"
+
+    def _set_equation_stl_role(self, row: int, role: str):
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return
+        clean_role = str(role or "auto").strip().lower()
+        if clean_role not in {"auto", "lower", "upper"}:
+            clean_role = "auto"
+        item.setData(EQ_ROLE_STL_ROLE, clean_role)
+        label = "Auto" if clean_role == "auto" else clean_role.title()
+        item.setToolTip(f"STL Role: {label}. Right-click this row for color, active/passive, precision, and STL role settings.")
+        self.status.setText(f"STL role set to {label}.")
+
     def _equation_entries(self) -> list[tuple[str, str]]:
         entries = []
         for row in range(self.equation_table.rowCount()):
@@ -2823,6 +2849,7 @@ class AdvancedEquationDialog(QDialog):
                     "color": self._equation_color(row),
                     "visible": self._equation_visible(row),
                     "precision": self._table_row_precision(self.equation_table, row),
+                    "stl_role": self._equation_stl_role(row),
                     "domain": self._equation_domain(row),
                 }
             )
@@ -3107,6 +3134,8 @@ class AdvancedEquationDialog(QDialog):
                         name_item.setData(EQ_ROLE_PRECISION, None if precision is None else max(0, min(12, int(precision))))
                     except (TypeError, ValueError):
                         name_item.setData(EQ_ROLE_PRECISION, None)
+                    stl_role = str(equation.get("stl_role") or "auto").strip().lower()
+                    name_item.setData(EQ_ROLE_STL_ROLE, stl_role if stl_role in {"auto", "lower", "upper"} else "auto")
                 self._apply_precision_to_equation_row(row)
                 self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})
                 self._set_equation_row_visible(row, bool(equation.get("visible", True)))
@@ -4010,7 +4039,16 @@ class AdvancedEquationDialog(QDialog):
                 if symbol:
                     equation_context[symbol] = z_values
                     point_context[symbol] = result.point_z
-                surface_grids.append((label, result.x_grid, result.y_grid, z_values))
+                surface_grids.append(
+                    {
+                        "index": index,
+                        "label": label,
+                        "role": self._equation_stl_role(index),
+                        "x_grid": result.x_grid,
+                        "y_grid": result.y_grid,
+                        "z_grid": z_values,
+                    }
+                )
                 if self._stl_fill_between:
                     continue
                 mesh = self._surface_grid_to_stl_mesh(result.x_grid, result.y_grid, z_values)
@@ -4020,21 +4058,69 @@ class AdvancedEquationDialog(QDialog):
             except Exception as exc:
                 skipped.append(f"{label}: {exc}")
         if self._stl_fill_between:
-            for pair_index in range(0, len(surface_grids) - 1, 2):
-                lower_label, x_grid, y_grid, first_z = surface_grids[pair_index]
-                upper_label, _x_grid, _y_grid, second_z = surface_grids[pair_index + 1]
-                mesh = self._surface_grids_to_filled_stl_mesh(x_grid, y_grid, first_z, second_z)
-                if mesh is None or getattr(mesh, "n_points", 0) <= 0:
-                    skipped.append(f"{lower_label}/{upper_label}: no closed volume between these surfaces")
-                    continue
-                meshes.append(mesh)
-            if len(surface_grids) % 2:
-                warnings.append(f"Fill Between ignored unpaired surface: {surface_grids[-1][0]}")
+            meshes.extend(self._filled_surface_meshes(surface_grids, skipped, warnings))
         if not meshes:
             raise ValueError("No surface STL mesh could be generated. " + (" | ".join(skipped) if skipped else ""))
         if skipped:
             warnings.append("Skipped equations: " + " | ".join(skipped))
         return self._combine_stl_meshes(meshes), warnings
+
+    def _filled_surface_meshes(self, surface_grids: list[dict], skipped: list[str], warnings: list[str]) -> list:
+        meshes = []
+        lower_surfaces = [surface for surface in surface_grids if surface.get("role") == "lower"]
+        upper_surfaces = [surface for surface in surface_grids if surface.get("role") == "upper"]
+        if lower_surfaces or upper_surfaces:
+            pair_count = min(len(lower_surfaces), len(upper_surfaces))
+            for pair_index in range(pair_count):
+                lower_surface = lower_surfaces[pair_index]
+                upper_surface = upper_surfaces[pair_index]
+                mesh = self._surface_grids_to_filled_stl_mesh(
+                    lower_surface["x_grid"],
+                    lower_surface["y_grid"],
+                    lower_surface["z_grid"],
+                    upper_surface["z_grid"],
+                )
+                if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                    skipped.append(f"{lower_surface['label']}/{upper_surface['label']}: no closed volume between these surfaces")
+                    continue
+                meshes.append(mesh)
+            if len(lower_surfaces) != len(upper_surfaces):
+                warnings.append("Fill Between has unmatched Lower/Upper STL roles.")
+            return meshes
+
+        thickness = max(0.0, float(self._stl_thickness))
+        if thickness > 0:
+            half = thickness / 2.0
+            for surface in surface_grids:
+                z_grid = surface["z_grid"]
+                mesh = self._surface_grids_to_filled_stl_mesh(
+                    surface["x_grid"],
+                    surface["y_grid"],
+                    z_grid - half,
+                    z_grid + half,
+                )
+                if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                    skipped.append(f"{surface['label']}: no closed thickness volume")
+                    continue
+                meshes.append(mesh)
+            return meshes
+
+        for pair_index in range(0, len(surface_grids) - 1, 2):
+            first_surface = surface_grids[pair_index]
+            second_surface = surface_grids[pair_index + 1]
+            mesh = self._surface_grids_to_filled_stl_mesh(
+                first_surface["x_grid"],
+                first_surface["y_grid"],
+                first_surface["z_grid"],
+                second_surface["z_grid"],
+            )
+            if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                skipped.append(f"{first_surface['label']}/{second_surface['label']}: no closed volume between these surfaces")
+                continue
+            meshes.append(mesh)
+        if len(surface_grids) % 2:
+            warnings.append(f"Fill Between ignored unpaired surface: {surface_grids[-1]['label']}")
+        return meshes
 
     def _surface_grids_to_filled_stl_mesh(
         self,
