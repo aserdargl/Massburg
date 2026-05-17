@@ -266,16 +266,18 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("button_row.addStretch(1)", source)
         self.assertIn('button.setProperty("equationTypeName", name)', source)
         self.assertIn("button.setFixedSize(100, 34)", source)
+        self.assertIn("font-size: 9.5pt;", source)
+        self.assertIn("font-weight: 600;", source)
         for style_id, color in (
-            ("EquationType_1_Explicit", "#2F80ED"),
-            ("EquationType_2_Implicit", "#6D5BD0"),
-            ("EquationType_3_ParametricCurve", "#1F9D55"),
-            ("EquationType_4_ParametricSurface", "#008C95"),
-            ("EquationType_5_PolarCylindrical", "#F97316"),
-            ("EquationType_6_Spherical", "#C026D3"),
-            ("EquationType_7_InequalityRegion", "#DC2626"),
-            ("EquationType_8_SystemIntersection", "#7C3AED"),
-            ("EquationType_9_DifferentialODE", "#0EA5E9"),
+            ("EquationType_1_Explicit", "#5B8FB9"),
+            ("EquationType_2_Implicit", "#7A6FA8"),
+            ("EquationType_3_ParametricCurve", "#6A9A72"),
+            ("EquationType_4_ParametricSurface", "#4F9A94"),
+            ("EquationType_5_PolarCylindrical", "#C8874A"),
+            ("EquationType_6_Spherical", "#A46A9E"),
+            ("EquationType_7_InequalityRegion", "#B86666"),
+            ("EquationType_8_SystemIntersection", "#8B75B7"),
+            ("EquationType_9_DifferentialODE", "#4F9FC6"),
         ):
             self.assertIn(f'QPushButton#EquationTypeButton[buttonStyleId="{style_id}"]', source)
             self.assertIn(f"background: {color};", source)

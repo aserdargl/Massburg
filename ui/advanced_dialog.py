@@ -1662,56 +1662,56 @@ class AdvancedEquationDialog(QDialog):
                 padding: 0;
                 background: #F5F8FC;
                 color: #111827;
-                font-size: 8.5pt;
-                font-weight: 500;
+                font-size: 9.5pt;
+                font-weight: 600;
             }
             QPushButton#EquationTypeButton:hover {
                 background: #EAF4FF;
                 border-color: #7EA6D9;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_1_Explicit"] {
-                background: #2F80ED;
-                border-color: #1D4F91;
+                background: #5B8FB9;
+                border-color: #3F6F94;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_2_Implicit"] {
-                background: #6D5BD0;
-                border-color: #49399C;
+                background: #7A6FA8;
+                border-color: #5C5287;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_3_ParametricCurve"] {
-                background: #1F9D55;
-                border-color: #126C39;
+                background: #6A9A72;
+                border-color: #4E7955;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_4_ParametricSurface"] {
-                background: #008C95;
-                border-color: #005E64;
+                background: #4F9A94;
+                border-color: #387872;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_5_PolarCylindrical"] {
-                background: #F97316;
-                border-color: #B94708;
+                background: #C8874A;
+                border-color: #9D6532;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_6_Spherical"] {
-                background: #C026D3;
-                border-color: #86198F;
+                background: #A46A9E;
+                border-color: #814D7C;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_7_InequalityRegion"] {
-                background: #DC2626;
-                border-color: #991B1B;
+                background: #B86666;
+                border-color: #914747;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_8_SystemIntersection"] {
-                background: #7C3AED;
-                border-color: #5521B5;
+                background: #8B75B7;
+                border-color: #6A5793;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton[buttonStyleId="EquationType_9_DifferentialODE"] {
-                background: #0EA5E9;
-                border-color: #0369A1;
+                background: #4F9FC6;
+                border-color: #347C9F;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton:checked {
