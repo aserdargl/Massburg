@@ -946,16 +946,16 @@ class AdvancedEquationDialog(QDialog):
         ):
             header_layout.addWidget(button)
 
-        for text, style_id, width in (
-            ("Science", "HeaderScienceButton", 88),
-            ("About", "HeaderAboutButton", 78),
-            ("EN", "HeaderEnglishButton", 58),
-            ("TR", "HeaderTurkishButton", 58),
+        for text, style_id, width, height in (
+            ("Science", "HeaderScienceButton", 80, 35),
+            ("About", "HeaderAboutButton", 80, 35),
+            ("EN", "HeaderEnglishButton", 35, 35),
+            ("TR", "HeaderTurkishButton", 35, 35),
         ):
             button = QPushButton(text)
             button.setObjectName("HeaderWarmButton")
             button.setProperty("buttonStyleId", style_id)
-            button.setFixedSize(width, 40)
+            button.setFixedSize(width, height)
             header_layout.addWidget(button)
         return header
 
@@ -1561,6 +1561,42 @@ class AdvancedEquationDialog(QDialog):
             }
             QPushButton#HeaderWarmButton[buttonStyleId="SaveAsButton"]:hover {
                 background: #7D5A91;
+            }
+            QPushButton#HeaderWarmButton[buttonStyleId="HeaderScienceButton"] {
+                background: #F3F7FC;
+                border-color: #8EA6C1;
+                color: #102A43;
+            }
+            QPushButton#HeaderWarmButton[buttonStyleId="HeaderScienceButton"]:hover {
+                background: #EAF4FF;
+                border-color: #5F8FBE;
+            }
+            QPushButton#HeaderWarmButton[buttonStyleId="HeaderAboutButton"] {
+                background: #F8F5EE;
+                border-color: #BFAE8A;
+                color: #332817;
+            }
+            QPushButton#HeaderWarmButton[buttonStyleId="HeaderAboutButton"]:hover {
+                background: #EFE4D0;
+                border-color: #A88C55;
+            }
+            QPushButton#HeaderWarmButton[buttonStyleId="HeaderEnglishButton"] {
+                background: #B91C1C;
+                border-color: #FCA5A5;
+                color: #FFFFFF;
+                font-weight: 700;
+            }
+            QPushButton#HeaderWarmButton[buttonStyleId="HeaderEnglishButton"]:hover {
+                background: #DC2626;
+            }
+            QPushButton#HeaderWarmButton[buttonStyleId="HeaderTurkishButton"] {
+                background: #1D4ED8;
+                border-color: #93C5FD;
+                color: #FFFFFF;
+                font-weight: 700;
+            }
+            QPushButton#HeaderWarmButton[buttonStyleId="HeaderTurkishButton"]:hover {
+                background: #2563EB;
             }
             QFrame#AdvancedEquationTypePanel {
                 background: #FFFFFF;
