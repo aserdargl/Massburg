@@ -37,6 +37,9 @@ class StandaloneAppTest(unittest.TestCase):
     def test_advanced_plotter_core_files_exist(self):
         for relative in (
             "ui/advanced_dialog.py",
+            "ui/advanced_constants.py",
+            "ui/advanced_dialog_widgets.py",
+            "ui/advanced_stl_mixin.py",
             "advanced_math_service.py",
             "formula_evaluator.py",
             "app_utils.py",
@@ -49,7 +52,10 @@ class StandaloneAppTest(unittest.TestCase):
             self.assertTrue((ROOT / relative).exists(), relative)
 
     def test_global_precision_replaces_variable_precision_column(self):
-        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        source = "\n".join(
+            (ROOT / relative).read_text(encoding="utf-8")
+            for relative in ("ui/advanced_dialog.py", "ui/advanced_constants.py", "ui/advanced_dialog_widgets.py")
+        )
 
         default_tabs = source[source.index("ADVANCED_EXAMPLE_DEFAULTS = {"):source.index("EQ_COL_MIN_INCLUSIVE = 0")]
         self.assertNotIn('"precision"', default_tabs)
@@ -119,7 +125,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("AdvancedEquationPrecision", source)
 
     def test_implicit_default_uses_mathematical_function_label(self):
-        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        source = (ROOT / "ui" / "advanced_constants.py").read_text(encoding="utf-8")
         defaults = source[source.index('"Implicit": {'):source.index('"Parametric Curve": {')]
 
         self.assertIn('"label": "F(x,y,z)"', defaults)
@@ -242,7 +248,14 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 22)", source)
 
     def test_equation_table_uses_clean_swatch_only_row_color(self):
-        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        source = "\n".join(
+            (ROOT / relative).read_text(encoding="utf-8")
+            for relative in (
+                "ui/advanced_dialog.py",
+                "ui/advanced_constants.py",
+                "ui/advanced_dialog_widgets.py",
+            )
+        )
 
         self.assertIn("gridline-color: #A7B5B0", source)
         self.assertIn("QTableWidget#AdvancedEquationTable {\n                border: 1px solid #5F6F6B;", source)
@@ -314,7 +327,10 @@ class StandaloneAppTest(unittest.TestCase):
             self.assertNotIn(forbidden, source)
 
     def test_implicit_surface_controls_and_pyvista_contour_path(self):
-        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        source = "\n".join(
+            (ROOT / relative).read_text(encoding="utf-8")
+            for relative in ("ui/advanced_dialog.py", "ui/advanced_constants.py", "ui/advanced_dialog_widgets.py", "ui/advanced_stl_mixin.py")
+        )
         service = (ROOT / "advanced_math_service.py").read_text(encoding="utf-8")
 
         for equation_type in (
@@ -747,7 +763,10 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("QFrame#AdvancedTopSettingsToolbar", source)
 
     def test_examples_dialog_generates_large_searchable_library(self):
-        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        source = "\n".join(
+            (ROOT / relative).read_text(encoding="utf-8")
+            for relative in ("ui/advanced_dialog.py", "ui/advanced_dialog_widgets.py")
+        )
 
         self.assertIn("class EquationExamplesDialog(QDialog):", source)
         self.assertIn("self.search_edit = QLineEdit()", source)
@@ -927,7 +946,10 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("toolbar.addStretch(1)", source)
 
     def test_equation_colors_store_alpha_and_apply_to_all(self):
-        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        source = "\n".join(
+            (ROOT / relative).read_text(encoding="utf-8")
+            for relative in ("ui/advanced_dialog.py", "ui/advanced_constants.py", "ui/advanced_dialog_widgets.py")
+        )
 
         self.assertIn("ADVANCED_COLOR_ALPHA = 128", source)
         self.assertIn("class EquationColorDialog", source)
@@ -958,7 +980,10 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("alpha = 0.68", source)
 
     def test_button_settings_context_menu_persists_user_file(self):
-        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        source = "\n".join(
+            (ROOT / relative).read_text(encoding="utf-8")
+            for relative in ("ui/advanced_dialog.py", "ui/advanced_dialog_widgets.py")
+        )
         gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
 
         self.assertIn("class ButtonSettingsDialog", source)
