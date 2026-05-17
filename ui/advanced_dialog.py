@@ -2760,16 +2760,18 @@ class AdvancedEquationDialog(QDialog):
         first_result = None
         status_parts = []
         for row, label, expression in visible_equations:
+            domain = self._equation_domain(row)
+            implicit_variables = self._implicit_variables_for_domain(variables, domain)
             result = evaluate_advanced_implicit(
                 expression,
-                variables,
+                implicit_variables,
                 samples=self._implicit_resolution(),
                 angle_unit=self._angle_unit(),
             )
             if first_result is None:
                 first_result = result
             values = np.where(np.isfinite(result.values), result.values, np.nan)
-            values = self._apply_implicit_domain(values, result, self._equation_domain(row))
+            values = self._apply_implicit_domain(values, result, domain)
             finite_values = values[np.isfinite(values)]
             if finite_values.size <= 0:
                 continue
@@ -2822,6 +2824,24 @@ class AdvancedEquationDialog(QDialog):
             f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()} | "
             + " | ".join(status_parts)
         )
+
+    @staticmethod
+    def _implicit_variables_for_domain(variables: list[AdvancedVariable], domain: dict) -> list[AdvancedVariable]:
+        clean_domain = AdvancedEquationDialog._clean_equation_domain(domain)
+        by_name = {variable.name: variable for variable in variables}
+        resolved: dict[str, AdvancedVariable] = dict(by_name)
+        for axis in ("x", "y", "z"):
+            base = by_name.get(axis) or AdvancedVariable(name=axis, minimum=-10.0, maximum=10.0, current=0.0)
+            axis_domain = clean_domain.get(axis) or {}
+            minimum = float(axis_domain.get("min", base.minimum))
+            maximum = float(axis_domain.get("max", base.maximum))
+            if minimum > maximum:
+                minimum, maximum = maximum, minimum
+            if maximum <= minimum:
+                maximum = minimum + 1.0
+            current = min(max(float(base.current), minimum), maximum)
+            resolved[axis] = AdvancedVariable(name=axis, minimum=minimum, maximum=maximum, current=current)
+        return list(resolved.values())
 
     @staticmethod
     def _apply_implicit_domain(values: np.ndarray, result, domain: dict) -> np.ndarray:
