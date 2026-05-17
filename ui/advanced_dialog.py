@@ -627,7 +627,7 @@ class AdvancedEquationDialog(QDialog):
         plot_camera_buttons.setContentsMargins(5, 4, 5, 4)
         plot_camera_buttons.setSpacing(5)
         plot_camera_buttons.addWidget(self.graph_view_cluster)
-        plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
         plot_layout.addWidget(plot_area, 1)
         plot_layout.addLayout(equation_row, 0)
 
@@ -1029,11 +1029,13 @@ class AdvancedEquationDialog(QDialog):
     def _build_graph_view_cluster(self):
         self.graph_view_cluster = QWidget()
         self.graph_view_cluster.setObjectName("AdvancedGraphViewCluster")
-        self.graph_view_cluster.setFixedSize(35, 145)
+        self.graph_view_cluster.setFixedSize(35, 205)
         cluster_layout = QVBoxLayout(self.graph_view_cluster)
         cluster_layout.setContentsMargins(0, 0, 0, 0)
         cluster_layout.setSpacing(5)
         for label, view_key, tooltip in (
+            ("F", "front", "Front view"),
+            ("BK", "back", "Back view"),
             ("T", "top", "Top view"),
             ("B", "bottom", "Bottom view"),
             ("R", "right", "Right side view"),
