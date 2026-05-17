@@ -1209,6 +1209,7 @@ class AdvancedEquationDialog(QDialog):
         implicit = mode == "Implicit"
         if hasattr(self, "implicit_controls"):
             self.implicit_controls.setVisible(implicit)
+        self._sync_equation_range_columns(implicit)
         if hasattr(self, "btn_matplot_engine"):
             self.btn_matplot_engine.setEnabled(enabled and not implicit)
         if hasattr(self, "btn_pyvista_engine"):
@@ -1218,6 +1219,12 @@ class AdvancedEquationDialog(QDialog):
             if not self._pyvista_runtime_available():
                 self.btn_pyvista_engine.setToolTip("PyVistaQt needs a desktop graphics context. Install pyvistaqt and run with the normal Qt platform.")
                 self.btn_matplot_engine.setChecked(True)
+
+    def _sync_equation_range_columns(self, implicit: bool):
+        if not hasattr(self, "equation_table"):
+            return
+        for column in (EQ_COL_PRECISION, EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
+            self.equation_table.setColumnHidden(column, bool(implicit))
 
     @staticmethod
     def _pyvista_runtime_available() -> bool:
@@ -2580,8 +2587,6 @@ class AdvancedEquationDialog(QDialog):
                 continue
             grid = self._pyvista_implicit_grid(result, values)
             for iso_value in iso_values:
-                if not bool(self._equation_range_mask(row, np.array([iso_value]))[0]):
-                    continue
                 if iso_value < float(np.nanmin(finite_values)) or iso_value > float(np.nanmax(finite_values)):
                     continue
                 mesh = grid.contour(isosurfaces=[float(iso_value)], scalars="F")
@@ -2600,7 +2605,7 @@ class AdvancedEquationDialog(QDialog):
                     specular=0.18,
                 )
                 meshes_added += 1
-            status_parts.append(f"{label}: F={result.point_value:.4g}, {self._equation_range_text(row)}")
+            status_parts.append(f"{label}: F={result.point_value:.4g}")
         if meshes_added <= 0:
             self.status.setText("No implicit iso surface in the current x/y/z ranges.")
             plotter.render()

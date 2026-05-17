@@ -231,7 +231,12 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("for row, label, expression in visible_equations:", source)
         self.assertIn("color=self._equation_rgb_color(row)", source)
         self.assertNotIn("def _implicit_expression_hidden_by_equation_table(self) -> bool:", source)
-        self.assertIn("if not bool(self._equation_range_mask(row, np.array([iso_value]))[0]):", source)
+        implicit_block = source[source.index("def _redraw_pyvista_implicit"):source.index("def _add_pyvista_scene_axes")]
+        self.assertNotIn("_equation_range_mask(row, np.array([iso_value]))", implicit_block)
+        self.assertNotIn("_equation_range_text(row)", implicit_block)
+        self.assertIn("self._sync_equation_range_columns(implicit)", source)
+        self.assertIn("def _sync_equation_range_columns(self, implicit: bool):", source)
+        self.assertIn("self.equation_table.setColumnHidden(column, bool(implicit))", source)
         self.assertIn("grid.contour(isosurfaces=[float(iso_value)], scalars=\"F\")", source)
         self.assertIn("show_edges=True", source)
         self.assertIn('edge_color="#1E293B"', source)
