@@ -392,18 +392,6 @@ class AdvancedEquationDialog(QDialog):
         equation_buttons = QHBoxLayout()
         equation_buttons.setContentsMargins(0, 0, 0, 0)
         equation_buttons.setSpacing(5)
-        self.btn_open_advanced = QPushButton("Open")
-        self.btn_open_advanced.setObjectName("ToolWarmButton")
-        self.btn_open_advanced.setProperty("buttonStyleId", "OpenButton")
-        self.btn_open_advanced.setFixedSize(45, 25)
-        self.btn_open_advanced.setToolTip("Open an Advanced setup file")
-        self.btn_open_advanced.clicked.connect(self._open_advanced_state)
-        self.btn_new_advanced = QPushButton("New")
-        self.btn_new_advanced.setObjectName("ToolWarmButton")
-        self.btn_new_advanced.setProperty("buttonStyleId", "NewButton")
-        self.btn_new_advanced.setFixedSize(45, 25)
-        self.btn_new_advanced.setToolTip("Start a new Advanced setup")
-        self.btn_new_advanced.clicked.connect(self._new_advanced_state)
         self.engine_group = QButtonGroup(self)
         self.engine_group.setExclusive(True)
         self.btn_matplot_engine = QPushButton("MatPlot")
@@ -453,18 +441,6 @@ class AdvancedEquationDialog(QDialog):
         self.btn_remove_equation.setFixedSize(25, 25)
         self.btn_remove_equation.setToolTip("Delete selected equation")
         self.btn_remove_equation.clicked.connect(self._remove_selected_equation)
-        self.btn_save_advanced = QPushButton("Save")
-        self.btn_save_advanced.setObjectName("ToolWarmButton")
-        self.btn_save_advanced.setProperty("buttonStyleId", "SaveButton")
-        self.btn_save_advanced.setFixedSize(45, 25)
-        self.btn_save_advanced.setToolTip("Save this Advanced setup separately")
-        self.btn_save_advanced.clicked.connect(self._save_advanced_state)
-        self.btn_save_advanced_as = QPushButton("Save As")
-        self.btn_save_advanced_as.setObjectName("ToolWarmButton")
-        self.btn_save_advanced_as.setProperty("buttonStyleId", "SaveAsButton")
-        self.btn_save_advanced_as.setFixedSize(65, 25)
-        self.btn_save_advanced_as.setToolTip("Save this Advanced setup to a chosen file")
-        self.btn_save_advanced_as.clicked.connect(self._save_advanced_state_as)
         equation_buttons.addWidget(self.btn_add_equation)
         equation_buttons.addWidget(self.btn_remove_equation)
         equation_buttons.addWidget(self.btn_matplot_engine)
@@ -600,19 +576,6 @@ class AdvancedEquationDialog(QDialog):
         self.plot_stack.addWidget(self.pyvista_widget)
         plot_area_layout.addWidget(self.plot_stack, 0, 0)
 
-        self.plot_file_toolbar = QFrame()
-        self.plot_file_toolbar.setObjectName("AdvancedPlotFileToolbar")
-        self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.plot_file_toolbar.setAutoFillBackground(False)
-        plot_file_buttons = QHBoxLayout(self.plot_file_toolbar)
-        plot_file_buttons.setContentsMargins(5, 4, 5, 4)
-        plot_file_buttons.setSpacing(5)
-        plot_file_buttons.addWidget(self.btn_new_advanced)
-        plot_file_buttons.addWidget(self.btn_open_advanced)
-        plot_file_buttons.addWidget(self.btn_save_advanced)
-        plot_file_buttons.addWidget(self.btn_save_advanced_as)
-        plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-
         self.plot_camera_toolbar = QFrame()
         self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")
         self.plot_camera_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -664,6 +627,18 @@ class AdvancedEquationDialog(QDialog):
         title_block.addWidget(subtitle)
         header_layout.addLayout(title_block, 1)
 
+        self.btn_new_advanced = self._make_header_file_button("New", "NewButton", self._new_advanced_state)
+        self.btn_open_advanced = self._make_header_file_button("Open", "OpenButton", self._open_advanced_state)
+        self.btn_save_advanced = self._make_header_file_button("Save", "SaveButton", self._save_advanced_state)
+        self.btn_save_advanced_as = self._make_header_file_button("Save As", "SaveAsButton", self._save_advanced_state_as)
+        for button in (
+            self.btn_new_advanced,
+            self.btn_open_advanced,
+            self.btn_save_advanced,
+            self.btn_save_advanced_as,
+        ):
+            header_layout.addWidget(button)
+
         for text, style_id, width in (
             ("Science", "HeaderScienceButton", 88),
             ("About", "HeaderAboutButton", 78),
@@ -676,6 +651,15 @@ class AdvancedEquationDialog(QDialog):
             button.setFixedSize(width, 40)
             header_layout.addWidget(button)
         return header
+
+    def _make_header_file_button(self, text: str, style_id: str, callback) -> QPushButton:
+        button = QPushButton(text)
+        button.setObjectName("HeaderWarmButton")
+        button.setProperty("buttonStyleId", style_id)
+        button.setFixedSize(88, 40)
+        button.setToolTip(f"{text} Advanced setup")
+        button.clicked.connect(callback)
+        return button
 
     def eventFilter(self, watched, event):
         if self._handle_graph_arrow_key_event(watched, event):
@@ -806,9 +790,7 @@ class AdvancedEquationDialog(QDialog):
             height = max(20, min(80, int(entry.get("height") or button.height() or 25)))
             button.setFixedSize(width, height)
             button.setStyleSheet(self._button_style_sheet(button, entry))
-            if self._is_plot_file_button(button):
-                button.setGraphicsEffect(None)
-            elif bool(entry.get("effect_3d_enabled", False)):
+            if bool(entry.get("effect_3d_enabled", False)):
                 shadow = QGraphicsDropShadowEffect(button)
                 shadow.setBlurRadius(10)
                 shadow.setOffset(0, 2)
@@ -816,10 +798,6 @@ class AdvancedEquationDialog(QDialog):
                 button.setGraphicsEffect(shadow)
             else:
                 button.setGraphicsEffect(None)
-
-    def _is_plot_file_button(self, button: QPushButton) -> bool:
-        toolbar = getattr(self, "plot_file_toolbar", None)
-        return toolbar is not None and button.parentWidget() is toolbar
 
     def _build_equation_type_panel(self) -> QFrame:
         panel = QFrame()
@@ -1318,11 +1296,6 @@ class AdvancedEquationDialog(QDialog):
             QWidget#AdvancedGraphArrowCluster {
                 background: transparent;
                 border: none;
-            }
-            QWidget#AdvancedPlotFileToolbar {
-                background: rgba(255, 255, 255, 210);
-                border: 1px solid #D7E3EE;
-                border-radius: 5px;
             }
             QWidget#AdvancedPlotCameraToolbar {
                 background: rgba(255, 255, 255, 96);

@@ -235,21 +235,22 @@ class StandaloneAppTest(unittest.TestCase):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
         self.assertIn("QFileDialog", source)
-        self.assertIn('QPushButton("Save As")', source)
-        self.assertIn("self.btn_save_advanced_as.clicked.connect(self._save_advanced_state_as)", source)
+        self.assertIn('self.btn_save_advanced_as = self._make_header_file_button("Save As", "SaveAsButton", self._save_advanced_state_as)', source)
+        self.assertIn("button.clicked.connect(callback)", source)
         self.assertIn("def _write_advanced_state_to_path(self, path: Path):", source)
         self.assertIn("json.dumps(self._advanced_state_payload()", source)
         self.assertIn("QFileDialog.getSaveFileName", source)
         self.assertIn('path = path.with_suffix(".json")', source)
 
-    def test_equation_buttons_start_with_add_remove_and_file_buttons_live_on_plot(self):
+    def test_equation_buttons_start_with_add_remove_and_file_buttons_live_in_header(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
-        self.assertIn('QPushButton("Open")', source)
-        self.assertIn('QPushButton("New")', source)
+        self.assertIn('self.btn_open_advanced = self._make_header_file_button("Open", "OpenButton", self._open_advanced_state)', source)
+        self.assertIn('self.btn_new_advanced = self._make_header_file_button("New", "NewButton", self._new_advanced_state)', source)
         self.assertIn('QPushButton("+")', source)
         self.assertIn('QPushButton("-")', source)
-        self.assertIn('setProperty("buttonStyleId", "OpenButton")', source)
+        self.assertIn('self.btn_open_advanced = self._make_header_file_button("Open", "OpenButton", self._open_advanced_state)', source)
+        self.assertIn('button.setProperty("buttonStyleId", style_id)', source)
         self.assertIn('setProperty("buttonStyleId", "AddEquationButton")', source)
         self.assertIn('setProperty("buttonStyleId", "MatPlotEngineButton")', source)
         self.assertIn("def _open_advanced_state(self):", source)
@@ -269,28 +270,25 @@ class StandaloneAppTest(unittest.TestCase):
         for file_button in ("btn_open_advanced", "btn_new_advanced", "btn_save_advanced", "btn_save_advanced_as"):
             self.assertNotIn(f"equation_buttons.addWidget(self.{file_button})", source)
 
-        self.assertIn('self.plot_file_toolbar.setObjectName("AdvancedPlotFileToolbar")', source)
-        self.assertIn("self.plot_file_toolbar = QFrame()", source)
-        self.assertNotIn("self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)", source)
-        self.assertIn("self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)", source)
-        self.assertIn("self.plot_file_toolbar.setAutoFillBackground(False)", source)
-        plot_toolbar_block = source[source.index("plot_file_buttons.addWidget(self.btn_new_advanced)"):source.index("plot_area_layout.addWidget(self.plot_file_toolbar")]
+        self.assertIn('self.btn_new_advanced = self._make_header_file_button("New", "NewButton", self._new_advanced_state)', source)
+        self.assertIn('self.btn_open_advanced = self._make_header_file_button("Open", "OpenButton", self._open_advanced_state)', source)
+        self.assertIn('self.btn_save_advanced = self._make_header_file_button("Save", "SaveButton", self._save_advanced_state)', source)
+        self.assertIn('self.btn_save_advanced_as = self._make_header_file_button("Save As", "SaveAsButton", self._save_advanced_state_as)', source)
+        self.assertIn("button.setFixedSize(88, 40)", source)
+        header_file_block = source[source.index("self.btn_new_advanced = self._make_header_file_button"):source.index('for text, style_id, width in (')]
         expected_file_order = [
             "btn_new_advanced",
             "btn_open_advanced",
             "btn_save_advanced",
             "btn_save_advanced_as",
         ]
-        file_positions = [plot_toolbar_block.index(name) for name in expected_file_order]
+        file_positions = [header_file_block.index(name) for name in expected_file_order]
         self.assertEqual(file_positions, sorted(file_positions))
-        self.assertIn("plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)", source)
-        self.assertIn("plot_file_buttons.setContentsMargins(5, 4, 5, 4)", source)
-        self.assertIn("QWidget#AdvancedPlotFileToolbar {\n                background: rgba(255, 255, 255, 210);", source)
-        self.assertIn("QWidget#AdvancedPlotFileToolbar {\n                background: rgba(255, 255, 255, 210);\n                border: 1px solid #D7E3EE;", source)
+        self.assertNotIn("AdvancedPlotFileToolbar", source)
+        self.assertNotIn("plot_file_buttons.addWidget", source)
         self.assertIn("QWidget#AdvancedPlotCameraToolbar {\n                background: rgba(255, 255, 255, 96);", source)
         self.assertIn("QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton {\n                background: rgba(255, 255, 255, 72);", source)
-        self.assertIn("def _is_plot_file_button(self, button: QPushButton) -> bool:", source)
-        self.assertIn("if self._is_plot_file_button(button):\n                button.setGraphicsEffect(None)", source)
+        self.assertNotIn("def _is_plot_file_button", source)
         self.assertNotIn("plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)", source)
 
     def test_graph_view_buttons_live_on_plot_bottom_right(self):
