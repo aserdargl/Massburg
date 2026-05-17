@@ -406,6 +406,51 @@ class ButtonSettingsDialog(QDialog):
         }
 
 
+class STLSettingsDialog(QDialog):
+    def __init__(self, thickness: float, watertight: bool, resolution: int, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("STL Settings")
+        self.setObjectName("STLSettingsDialog")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(6)
+
+        form = QFormLayout()
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(5)
+        self.thickness_spin = NoWheelDoubleSpinBox()
+        self.thickness_spin.setObjectName("WarmSpinBox")
+        self.thickness_spin.setRange(0.0, 1.0e6)
+        self.thickness_spin.setDecimals(4)
+        self.thickness_spin.setSingleStep(0.1)
+        self.thickness_spin.setValue(max(0.0, float(thickness)))
+        self.thickness_spin.setFixedSize(80, 25)
+        self.thickness_spin.setStyleSheet(plotter_stepper_style_sheet("QDoubleSpinBox#WarmSpinBox"))
+        self.thickness_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
+        self.watertight_check = QCheckBox("Close/cap mesh when possible")
+        self.watertight_check.setChecked(bool(watertight))
+        self.resolution_spin = NoWheelSpinBox()
+        self.resolution_spin.setObjectName("WarmSpinBox")
+        self.resolution_spin.setRange(20, 180)
+        self.resolution_spin.setValue(max(20, min(180, int(resolution))))
+        self.resolution_spin.setFixedSize(70, 25)
+        self.resolution_spin.setStyleSheet(plotter_stepper_style_sheet("QSpinBox#WarmSpinBox"))
+        self.resolution_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
+        form.addRow("Thickness", self.thickness_spin)
+        form.addRow("Watertight", self.watertight_check)
+        form.addRow("Resolution", self.resolution_spin)
+        layout.addLayout(form)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def values(self) -> tuple[float, bool, int]:
+        return float(self.thickness_spin.value()), bool(self.watertight_check.isChecked()), int(self.resolution_spin.value())
+
+
 class EquationExamplesDialog(QDialog):
     def __init__(self, examples: list[tuple[str, str, str]], parent=None):
         super().__init__(parent)
@@ -601,6 +646,9 @@ class AdvancedEquationDialog(QDialog):
         self._button_styles = self._load_button_styles()
         self._matplot_view_elev = 26
         self._matplot_view_azim = -55
+        self._stl_thickness = 0.2
+        self._stl_watertight = True
+        self._stl_resolution = 70
         self._build_ui()
         self._disable_button_default_activation()
         self._set_dialog_style()
@@ -717,6 +765,7 @@ class AdvancedEquationDialog(QDialog):
         )
         equation_buttons.addStretch(1)
         equation_buttons.addWidget(self.implicit_generate_cluster)
+        equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationSTLCluster", self.btn_stl_settings, self.btn_export_stl))
         equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationGenerateCluster", self.btn_generate_graph))
         self._refresh_equation_control_strip_width()
         self.equation_controls_scroll = QScrollArea()
@@ -1220,6 +1269,19 @@ class AdvancedEquationDialog(QDialog):
         self.btn_show_point.setToolTip("Show or hide the current graph point")
         self.btn_show_point.clicked.connect(lambda _checked=False: self._schedule_redraw())
 
+        self.btn_stl_settings = QPushButton("STL Set")
+        self.btn_stl_settings.setObjectName("ToolWarmButton")
+        self.btn_stl_settings.setProperty("buttonStyleId", "STLSettingsButton")
+        self.btn_stl_settings.setFixedSize(62, 25)
+        self.btn_stl_settings.setToolTip("Set STL thickness, watertight closing, and export resolution")
+        self.btn_stl_settings.clicked.connect(self._show_stl_settings)
+        self.btn_export_stl = QPushButton("STL")
+        self.btn_export_stl.setObjectName("ToolWarmButton")
+        self.btn_export_stl.setProperty("buttonStyleId", "STLExportButton")
+        self.btn_export_stl.setFixedSize(42, 25)
+        self.btn_export_stl.setToolTip("Export current equation type as STL")
+        self.btn_export_stl.clicked.connect(self._export_stl)
+
         self.angle_group = QButtonGroup(self)
         self.angle_group.setExclusive(True)
         self.btn_angle_degree = self._make_graph_toolbar_button("D", 25, "Use degrees for trig functions", checkable=True)
@@ -1335,10 +1397,6 @@ class AdvancedEquationDialog(QDialog):
             layout.addWidget(button)
         self.implicit_resolution_buttons["Med"].setChecked(True)
         self.implicit_resolution_group.buttonClicked.connect(lambda _button: self._schedule_redraw())
-        self.btn_export_implicit_stl = self._make_graph_toolbar_button("STL", 42, "Export implicit thickness as STL")
-        self.btn_export_implicit_stl.clicked.connect(self._export_implicit_stl)
-        layout.addWidget(self.btn_export_implicit_stl)
-
         layout.insertWidget(0, precision_label)
         layout.insertWidget(1, self.global_precision_stepper)
         layout.insertWidget(2, iso_label)
@@ -1351,7 +1409,6 @@ class AdvancedEquationDialog(QDialog):
             thickness_label,
             self.implicit_thickness_spin,
             *self.implicit_resolution_buttons.values(),
-            self.btn_export_implicit_stl,
         ]
         for widget in self._implicit_only_generate_widgets:
             widget.setVisible(False)
@@ -1684,6 +1741,7 @@ class AdvancedEquationDialog(QDialog):
             QFrame#AdvancedEquationEditCluster,
             QFrame#AdvancedEquationAngleCluster,
             QFrame#AdvancedImplicitGenerateCluster,
+            QFrame#AdvancedEquationSTLCluster,
             QFrame#AdvancedEquationGenerateCluster {
                 background: rgba(250, 250, 247, 198);
                 border: 1px solid #B8C2BF;
@@ -2518,6 +2576,11 @@ class AdvancedEquationDialog(QDialog):
                 "axes": sorted(self._shared_domain_axes),
                 "domain": self._shared_domain_for_new_equation(),
             },
+            "stl": {
+                "thickness": float(self._stl_thickness),
+                "watertight": bool(self._stl_watertight),
+                "resolution": int(self._stl_resolution),
+            },
             "implicit": {
                 "iso": float(self.implicit_iso_spin.value()),
                 "thickness": float(self.implicit_thickness_spin.value()),
@@ -2682,6 +2745,7 @@ class AdvancedEquationDialog(QDialog):
             "plot_engine": str(example.get("plot_engine") or "matplot"),
             "show_point": bool(example.get("show_point", True)),
             "precision": int(example.get("precision", 0) or 0),
+            "stl": dict(example.get("stl") or {"thickness": 0.2, "watertight": True, "resolution": 70}),
             "implicit": implicit,
             "camera": dict(example.get("camera") or {"elev": 26.0, "azim": -55.0}),
         }
@@ -2767,6 +2831,13 @@ class AdvancedEquationDialog(QDialog):
                 self.global_precision_stepper.setValue(max(0, min(12, int(payload.get("precision", 0) or 0))))
             except (TypeError, ValueError):
                 self.global_precision_stepper.setValue(0)
+            stl = payload.get("stl") if isinstance(payload.get("stl"), dict) else {}
+            try:
+                self._stl_thickness = max(0.0, float(stl.get("thickness", self._stl_thickness)))
+                self._stl_watertight = bool(stl.get("watertight", self._stl_watertight))
+                self._stl_resolution = max(20, min(180, int(stl.get("resolution", self._stl_resolution))))
+            except (TypeError, ValueError):
+                pass
             implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}
             try:
                 self._set_implicit_field_precision("iso", int(implicit.get("iso_precision", 1)))
@@ -3452,18 +3523,25 @@ class AdvancedEquationDialog(QDialog):
                 return int(button.property("implicitResolution") or IMPLICIT_RESOLUTION_PRESETS["Med"])
         return IMPLICIT_RESOLUTION_PRESETS["Med"]
 
-    def _export_implicit_stl(self):
-        if self._plot_mode() != "Implicit":
-            self.status.setText("STL export is available for implicit equations.")
+    def _show_stl_settings(self):
+        dialog = STLSettingsDialog(self._stl_thickness, self._stl_watertight, self._stl_resolution, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
+        self._stl_thickness, self._stl_watertight, self._stl_resolution = dialog.values()
+        self.status.setText(
+            f"STL settings: thickness={self._stl_thickness:.4g}, "
+            f"watertight={'on' if self._stl_watertight else 'off'}, resolution={self._stl_resolution}"
+        )
+
+    def _export_stl(self):
         if pv is None:
             self.status.setText("STL export needs PyVista.")
             QMessageBox.warning(self, "Export STL", "PyVista is required for STL export.")
             return
         selected, _filter = QFileDialog.getSaveFileName(
             self,
-            "Export Implicit STL",
-            str(Path(__file__).resolve().parents[1] / "implicit_surface.stl"),
+            "Export STL",
+            str(Path(__file__).resolve().parents[1] / f"{self._equation_type().replace('/', '_').replace(' ', '_').lower()}.stl"),
             "STL mesh (*.stl);;All files (*)",
         )
         if not selected:
@@ -3472,10 +3550,9 @@ class AdvancedEquationDialog(QDialog):
         if path.suffix == "":
             path = path.with_suffix(".stl")
         try:
-            variables = self._variables()
-            mesh, warnings = self._build_implicit_stl_mesh(variables)
+            mesh, warnings = self._build_stl_mesh()
             if mesh is None or getattr(mesh, "n_points", 0) <= 0:
-                raise ValueError("No exportable implicit mesh was generated.")
+                raise ValueError("No exportable STL mesh was generated.")
             open_edges = self._mesh_open_edge_count(mesh)
             if open_edges > 0:
                 warnings.append(f"Mesh has {open_edges} open boundary edges. It may not be watertight for 3D printing.")
@@ -3497,12 +3574,29 @@ class AdvancedEquationDialog(QDialog):
             return
         self.status.setText(f"STL exported: {path.name}")
 
-    def _build_implicit_stl_mesh(self, variables: list[AdvancedVariable]):
+    def _export_implicit_stl(self):
+        self._export_stl()
+
+    def _build_stl_mesh(self):
+        variables = self._variables()
+        if self._plot_mode() == "Implicit":
+            return self._build_implicit_stl_mesh(variables, thickness=self._stl_thickness, resolution=self._stl_resolution)
+        equations = self._equation_entries()
+        if self._plot_mode() == "3D":
+            x_name = self._sweep_name(variables)
+            y_name = self._surface_y_name(variables, x_name)
+            if not y_name:
+                raise ValueError("3D STL export requires at least two variables.")
+            return self._build_surface_stl_mesh(equations, variables, x_name, y_name)
+        return self._build_curve_stl_mesh(equations, variables)
+
+    def _build_implicit_stl_mesh(self, variables: list[AdvancedVariable], thickness: float | None = None, resolution: int | None = None):
         visible_equations = self._visible_equation_rows()
         if not visible_equations:
             raise ValueError("No visible implicit equations.")
         iso = float(self.implicit_iso_spin.value())
-        thickness = max(0.0, float(self.implicit_thickness_spin.value()))
+        thickness = max(0.0, float(self.implicit_thickness_spin.value() if thickness is None else thickness))
+        samples = int(self._implicit_resolution() if resolution is None else resolution)
         if thickness <= 0:
             warnings = ["Thickness is 0. Exporting a single iso surface may not create a closed/watertight STL."]
         else:
@@ -3516,7 +3610,7 @@ class AdvancedEquationDialog(QDialog):
                 result = evaluate_advanced_implicit(
                     expression,
                     implicit_variables,
-                    samples=self._implicit_resolution(),
+                    samples=samples,
                     angle_unit=self._angle_unit(),
                 )
                 values = np.where(np.isfinite(result.values), result.values, np.nan)
@@ -3540,6 +3634,143 @@ class AdvancedEquationDialog(QDialog):
             combined = combined.merge(mesh)
         combined = combined.triangulate().clean()
         return combined, warnings
+
+    def _build_surface_stl_mesh(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str):
+        aliases = self._equation_aliases(equations)
+        equation_context = {}
+        point_context = {}
+        meshes = []
+        warnings = []
+        skipped = []
+        for index, (label, expression) in enumerate(equations):
+            if not self._equation_visible(index):
+                continue
+            try:
+                equation_variables = self._variables_for_equation_domain(variables, self._equation_domain(index))
+                result = evaluate_advanced_surface(
+                    expression,
+                    equation_variables,
+                    x_name,
+                    y_name,
+                    samples=self._stl_resolution,
+                    context_overrides=equation_context,
+                    point_context_overrides=point_context,
+                    callable_aliases=aliases,
+                    angle_unit=self._angle_unit(),
+                )
+                z_values = np.where(self._equation_range_mask(index, result.z_grid), result.z_grid, np.nan)
+                symbol = advanced_equation_symbol(label)
+                if symbol:
+                    equation_context[symbol] = z_values
+                    point_context[symbol] = result.point_z
+                mesh = self._surface_grid_to_stl_mesh(result.x_grid, result.y_grid, z_values)
+                if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                    raise ValueError("No finite surface mesh.")
+                meshes.append(mesh)
+            except Exception as exc:
+                skipped.append(f"{label}: {exc}")
+        if not meshes:
+            raise ValueError("No surface STL mesh could be generated. " + (" | ".join(skipped) if skipped else ""))
+        if skipped:
+            warnings.append("Skipped equations: " + " | ".join(skipped))
+        return self._combine_stl_meshes(meshes), warnings
+
+    def _surface_grid_to_stl_mesh(self, x_grid: np.ndarray, y_grid: np.ndarray, z_grid: np.ndarray):
+        valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(z_grid)
+        if not valid.any():
+            return None
+        safe_z = np.where(valid, z_grid, np.nanmedian(z_grid[valid]))
+        grid = pv.StructuredGrid(np.asarray(x_grid, dtype=float), np.asarray(y_grid, dtype=float), np.asarray(safe_z, dtype=float))
+        mesh = self._extract_volume_surface(grid).triangulate().clean()
+        try:
+            mesh.clear_data()
+        except Exception:
+            pass
+        thickness = max(0.0, float(self._stl_thickness))
+        if thickness > 0:
+            mesh = mesh.extrude((0.0, 0.0, -thickness), capping=bool(self._stl_watertight)).triangulate().clean()
+        elif self._stl_watertight:
+            mesh = self._fill_mesh_holes(mesh)
+        return mesh
+
+    def _build_curve_stl_mesh(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable]):
+        aliases = self._equation_aliases(equations)
+        equation_context = {}
+        meshes = []
+        warnings = []
+        skipped = []
+        parametric_components: dict[str, np.ndarray] = {}
+        parametric_sweep = None
+        for index, (label, expression) in enumerate(equations):
+            try:
+                equation_variables = self._variables_for_equation_domain(variables, self._equation_domain(index))
+                sweep_name = self._sweep_name(equation_variables)
+                result = evaluate_advanced_plot(
+                    expression,
+                    equation_variables,
+                    sweep_name,
+                    samples=max(80, self._stl_resolution * 8),
+                    context_overrides=equation_context,
+                    callable_aliases=aliases,
+                    angle_unit=self._angle_unit(),
+                )
+                symbol = advanced_equation_symbol(label)
+                if symbol:
+                    equation_context[symbol] = result.y_values
+                if not self._equation_visible(index):
+                    continue
+                axis_name = self._parametric_axis_name(label) if self._equation_type() == "Parametric Curve" else None
+                if axis_name:
+                    parametric_components[axis_name] = result.y_values
+                    parametric_sweep = result.x_values
+                    continue
+                values = np.where(self._equation_range_mask(index, result.y_values), result.y_values, np.nan)
+                mesh = self._curve_points_to_stl_mesh(np.column_stack((result.x_values, values, np.zeros_like(result.x_values))))
+                if mesh is not None and getattr(mesh, "n_points", 0) > 0:
+                    meshes.append(mesh)
+            except Exception as exc:
+                skipped.append(f"{label}: {exc}")
+        if {"x", "y"}.issubset(parametric_components):
+            x_values = parametric_components["x"]
+            y_values = parametric_components["y"]
+            z_values = parametric_components.get("z", np.zeros_like(x_values))
+            length = min(len(x_values), len(y_values), len(z_values), len(parametric_sweep) if parametric_sweep is not None else len(x_values))
+            mesh = self._curve_points_to_stl_mesh(np.column_stack((x_values[:length], y_values[:length], z_values[:length])))
+            if mesh is not None and getattr(mesh, "n_points", 0) > 0:
+                meshes.append(mesh)
+        if not meshes:
+            raise ValueError("No curve STL mesh could be generated. " + (" | ".join(skipped) if skipped else ""))
+        if skipped:
+            warnings.append("Skipped equations: " + " | ".join(skipped))
+        return self._combine_stl_meshes(meshes), warnings
+
+    @staticmethod
+    def _parametric_axis_name(label: str) -> str | None:
+        text = str(label or "").strip().lower()
+        if text.startswith("x("):
+            return "x"
+        if text.startswith("y("):
+            return "y"
+        if text.startswith("z("):
+            return "z"
+        return None
+
+    def _curve_points_to_stl_mesh(self, points: np.ndarray):
+        points = np.asarray(points, dtype=float)
+        finite = np.isfinite(points).all(axis=1)
+        points = points[finite]
+        if len(points) < 2:
+            return None
+        radius = max(float(self._stl_thickness) / 2.0, 1.0e-6)
+        line = pv.Spline(points, len(points))
+        return line.tube(radius=radius, n_sides=24, capping=bool(self._stl_watertight)).triangulate().clean()
+
+    @staticmethod
+    def _combine_stl_meshes(meshes: list):
+        combined = meshes[0]
+        for mesh in meshes[1:]:
+            combined = combined.merge(mesh)
+        return combined.triangulate().clean()
 
     def _mesh_from_implicit_grid(self, grid, finite_values: np.ndarray, iso: float, thickness: float):
         if thickness > 0:
