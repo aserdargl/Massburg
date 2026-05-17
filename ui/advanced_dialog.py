@@ -2138,6 +2138,7 @@ class AdvancedEquationDialog(QDialog):
             color="#0F172A",
             line_width=2,
         )
+        self._add_pyvista_scene_axes(plotter)
         self._apply_pyvista_camera()
         plotter.render()
         self.status.setText(" | ".join(status_parts))
@@ -2227,12 +2228,20 @@ class AdvancedEquationDialog(QDialog):
             color="#0F172A",
             line_width=2,
         )
+        self._add_pyvista_scene_axes(plotter)
         self._apply_pyvista_camera()
         plotter.render()
         self.status.setText(
             f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()} | "
             + " | ".join(status_parts)
         )
+
+    @staticmethod
+    def _add_pyvista_scene_axes(plotter):
+        try:
+            plotter.add_bounding_box(color="#0F172A", line_width=2)
+        except Exception:
+            return
 
     @staticmethod
     def _pyvista_implicit_grid(result, values: np.ndarray):

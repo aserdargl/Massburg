@@ -169,6 +169,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('edge_color="#1E293B"', source)
         self.assertIn("line_width=0.7", source)
         self.assertIn("iso - thickness / 2.0, iso + thickness / 2.0", source)
+        self.assertIn("def _add_pyvista_scene_axes(plotter):", source)
+        self.assertIn('plotter.add_bounding_box(color="#0F172A", line_width=2)', source)
         self.assertIn('for name in ("x", "y", "z", "a", "b", "c", "d", "k"):', source)
         self.assertIn('if self._plot_mode() == "Implicit":\n                for _row, _label, expression in self._visible_equation_rows():', source)
         self.assertIn("else:\n                aliases = self._equation_aliases(self._equation_entries())", source)
