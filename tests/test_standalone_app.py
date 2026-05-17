@@ -76,10 +76,12 @@ class StandaloneAppTest(unittest.TestCase):
 
         self.assertIn("gridline-color: transparent", source)
         self.assertIn("QTableWidget#AdvancedEquationTable::item:selected", source)
-        self.assertIn('base = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")', source)
+        self.assertIn("row_background = QColor(accent)", source)
+        self.assertIn("item.setBackground(QBrush(row_background))", source)
+        self.assertIn("background=row_background_css", source)
         self.assertIn("color_item.setBackground(QBrush(accent))", source)
         self.assertIn("item.setText(\"on\" if visible else \"-\")", source)
-        self.assertNotIn("setBackground(QBrush(background))", source)
+        self.assertNotIn('base = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")', source)
 
     def test_matplot_pyvista_engine_buttons_replace_resolution_path(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
@@ -178,8 +180,13 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("def _color_to_rgba_text(color: QColor) -> str:", source)
         self.assertIn("return f\"#{color.red():02X}{color.green():02X}{color.blue():02X}{color.alpha():02X}\"", source)
         self.assertIn("for row in range(self.equation_table.rowCount()):", source)
-        self.assertIn("opacity=opacity * (0.66 if visible_count > 1 else 0.92)", source)
-        self.assertIn("alpha=alpha * self._equation_alpha_ratio(index)", source)
+        self.assertIn("def _equation_plot_qcolor(self, row: int) -> QColor:", source)
+        self.assertIn("color.setAlpha(255)", source)
+        self.assertIn("opacity=1.0", source)
+        self.assertIn("alpha=1.0", source)
+        self.assertNotIn("_equation_alpha_ratio", source)
+        self.assertNotIn("visible_count = sum", source)
+        self.assertNotIn("alpha = 0.68", source)
 
     def test_button_settings_context_menu_persists_user_file(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")

@@ -1239,13 +1239,24 @@ class AdvancedEquationDialog(QDialog):
         accent = self._color_from_text(color, row)
         accent_opaque = QColor(accent)
         accent_opaque.setAlpha(255)
-        base = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")
+        row_background = QColor(accent)
+        row_background.setAlpha(max(0, min(255, accent.alpha())))
+        row_background_css = self._qcolor_to_rgba_css(row_background)
         for column in range(self.equation_table.columnCount()):
             item = self.equation_table.item(row, column)
             if item is None:
                 continue
-            item.setBackground(QBrush(base))
+            item.setBackground(QBrush(row_background))
             item.setForeground(QBrush(QColor("#111827")))
+        precision = self._equation_precision_at(row)
+        if precision is not None:
+            precision.setStyleSheet(self._advanced_stepper_style_sheet("QSpinBox#AdvancedEquationPrecision", background=row_background_css))
+            precision.lineEdit().setStyleSheet(f"QLineEdit {{ padding: 0; margin: 0; border: none; background: {row_background_css}; }}")
+        for column in (EQ_COL_MIN, EQ_COL_MAX):
+            spin = self._equation_range_spin_at(row, column)
+            if spin is not None:
+                spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedEquationRangeSpin", background=row_background_css))
+                spin.lineEdit().setStyleSheet(f"QLineEdit {{ padding: 0; margin: 0; border: none; background: {row_background_css}; }}")
         color_item = self.equation_table.item(row, EQ_COL_COLOR)
         if color_item is not None:
             color_item.setBackground(QBrush(accent))
@@ -1337,14 +1348,20 @@ class AdvancedEquationDialog(QDialog):
         return self._color_to_rgba_text(self._equation_qcolor(row))
 
     def _equation_rgb_color(self, row: int) -> str:
-        return self._equation_qcolor(row).name()
+        return self._equation_plot_qcolor(row).name()
 
-    def _equation_alpha_ratio(self, row: int) -> float:
-        return max(0.0, min(1.0, self._equation_qcolor(row).alphaF()))
+    def _equation_plot_qcolor(self, row: int) -> QColor:
+        color = QColor(self._equation_qcolor(row))
+        color.setAlpha(255)
+        return color
 
     def _equation_matplotlib_rgba(self, row: int) -> tuple[float, float, float, float]:
-        color = self._equation_qcolor(row)
+        color = self._equation_plot_qcolor(row)
         return (color.redF(), color.greenF(), color.blueF(), color.alphaF())
+
+    @staticmethod
+    def _qcolor_to_rgba_css(color: QColor) -> str:
+        return f"rgba({color.red()}, {color.green()}, {color.blue()}, {color.alpha()})"
 
     def _equation_precision_at(self, row: int) -> NoWheelSpinBox | None:
         widget = self.equation_table.cellWidget(row, EQ_COL_PRECISION)
@@ -1635,8 +1652,8 @@ class AdvancedEquationDialog(QDialog):
         return spin
 
     @staticmethod
-    def _advanced_stepper_style_sheet(selector: str) -> str:
-        return plotter_stepper_style_sheet(selector)
+    def _advanced_stepper_style_sheet(selector: str, background: str = "#FFFFFF") -> str:
+        return plotter_stepper_style_sheet(selector, background=background)
 
     def _variable_name_at(self, row: int) -> str:
         item = self.variable_table.item(row, 0)
@@ -1842,7 +1859,7 @@ class AdvancedEquationDialog(QDialog):
                         continue
                     if first_visible_result is None:
                         first_visible_result = result
-                    color = self._equation_qcolor(index)
+                    color = self._equation_plot_qcolor(index)
                     y_values = np.where(range_mask, result.y_values, np.nan)
                     curve = self.plot_widget.plot(result.x_values, y_values, pen=pg.mkPen(color, width=2))
                     self.plot_curve_items.append(curve)
@@ -1889,7 +1906,6 @@ class AdvancedEquationDialog(QDialog):
         equation_context = {}
         point_context = {}
         show_point = self._show_graph_point()
-        visible_count = sum(1 for row in range(len(equations)) if self._equation_visible(row))
         for index, (label, expression) in enumerate(equations):
             result = evaluate_advanced_surface(
                 expression,
@@ -1916,12 +1932,11 @@ class AdvancedEquationDialog(QDialog):
             if first_result is None:
                 first_result = result
             color = self._equation_rgb_color(index)
-            opacity = self._equation_alpha_ratio(index)
             grid = pv.StructuredGrid(result.x_grid, result.y_grid, filtered_z_values)
             plotter.add_mesh(
                 grid,
                 color=color,
-                opacity=opacity * (0.66 if visible_count > 1 else 0.92),
+                opacity=1.0,
                 smooth_shading=True,
                 show_edges=True,
                 edge_color="#CBD5E1",
@@ -1929,7 +1944,7 @@ class AdvancedEquationDialog(QDialog):
             )
             if show_point and bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
                 point = pv.PolyData(np.array([[result.point_x, result.point_y, result.point_z]], dtype=float))
-                plotter.add_mesh(point, color=color, opacity=opacity, point_size=16, render_points_as_spheres=True)
+                plotter.add_mesh(point, color=color, opacity=1.0, point_size=16, render_points_as_spheres=True)
                 plotter.add_point_labels(
                     point,
                     [label],
@@ -2019,7 +2034,6 @@ class AdvancedEquationDialog(QDialog):
         sample_count = SURFACE_SAMPLE_COUNT
         edge_color = "#64748B" if sample_count <= 45 else "#FFFFFF"
         line_width = 0.22 if sample_count <= 45 else 0.12
-        alpha = 0.68 if len(equations) > 1 else (0.88 if sample_count <= 45 else 0.92)
         status_parts = []
         first_result = None
         aliases = self._equation_aliases(equations)
@@ -2060,7 +2074,7 @@ class AdvancedEquationDialog(QDialog):
                 edgecolor=edge_color,
                 linewidth=line_width,
                 antialiased=True,
-                alpha=alpha * self._equation_alpha_ratio(index),
+                alpha=1.0,
                 rstride=1,
                 cstride=1,
                 **surface_kwargs,
