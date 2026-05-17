@@ -597,6 +597,7 @@ class AdvancedEquationDialog(QDialog):
         self._shared_domain_axes: set[str] = set()
         self._shared_equation_domains: dict[str, dict[str, float]] = {}
         self._syncing_equation_variable_panel = False
+        self._graph_perspective_enabled = False
         self._button_styles = self._load_button_styles()
         self._matplot_view_elev = 26
         self._matplot_view_azim = -55
@@ -1307,7 +1308,7 @@ class AdvancedEquationDialog(QDialog):
         self.graph_view_cluster = QWidget()
         self.graph_view_cluster.setObjectName("AdvancedGraphViewCluster")
         self.graph_view_cluster.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.graph_view_cluster.setFixedSize(70, 124)
+        self.graph_view_cluster.setFixedSize(70, 154)
         cluster_layout = QGridLayout(self.graph_view_cluster)
         cluster_layout.setContentsMargins(4, 4, 4, 4)
         cluster_layout.setHorizontalSpacing(5)
@@ -1324,6 +1325,10 @@ class AdvancedEquationDialog(QDialog):
         self.btn_iso_view = self._make_graph_toolbar_button("ISO", 61, "Isometric view")
         self.btn_iso_view.clicked.connect(lambda _checked=False: self._set_graph_camera_view("iso"))
         cluster_layout.addWidget(self.btn_iso_view, 3, 0, 1, 2, Qt.AlignmentFlag.AlignCenter)
+        self.btn_perspective_view = self._make_graph_toolbar_button("Pers", 61, "Toggle perspective projection", checkable=True)
+        self.btn_perspective_view.setChecked(False)
+        self.btn_perspective_view.toggled.connect(self._set_graph_perspective_enabled)
+        cluster_layout.addWidget(self.btn_perspective_view, 4, 0, 1, 2, Qt.AlignmentFlag.AlignCenter)
 
     def _make_graph_toolbar_button(self, text: str, width: int, tooltip: str, *, checkable: bool = False) -> QPushButton:
         button = QPushButton(text)
@@ -1468,12 +1473,17 @@ class AdvancedEquationDialog(QDialog):
             self.btn_mode_3d.setChecked(True)
         self._apply_current_graph_camera_view()
 
+    def _set_graph_perspective_enabled(self, enabled: bool):
+        self._graph_perspective_enabled = bool(enabled)
+        self._apply_current_graph_camera_view()
+
     def _apply_current_graph_camera_view(self):
         current = self.plot_stack.currentWidget()
         if current is self.matplot_canvas and self.matplot_figure.axes:
             axes = self.matplot_figure.axes[0]
             if hasattr(axes, "view_init"):
                 axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)
+                self._apply_matplot_projection(axes)
                 self.matplot_canvas.draw_idle()
                 return
         if current is self.pyvista_widget and self.pyvista_plotter is not None:
@@ -1482,6 +1492,15 @@ class AdvancedEquationDialog(QDialog):
             return
         if self._plot_mode() in {"3D", "Implicit"}:
             self._redraw_plot()
+
+    def _apply_matplot_projection(self, axes):
+        if not hasattr(axes, "set_proj_type"):
+            return
+        projection = "persp" if self._graph_perspective_enabled else "ortho"
+        try:
+            axes.set_proj_type(projection)
+        except Exception:
+            pass
 
     def _set_dialog_style(self):
         self.setStyleSheet(
@@ -2317,7 +2336,11 @@ class AdvancedEquationDialog(QDialog):
                 "thickness": float(self.implicit_thickness_spin.value()),
                 "resolution": self._implicit_resolution(),
             },
-            "camera": {"elev": float(self._matplot_view_elev), "azim": float(self._matplot_view_azim)},
+            "camera": {
+                "elev": float(self._matplot_view_elev),
+                "azim": float(self._matplot_view_azim),
+                "perspective": bool(self._graph_perspective_enabled),
+            },
         }
 
     def _write_advanced_state_to_path(self, path: Path):
@@ -2571,6 +2594,9 @@ class AdvancedEquationDialog(QDialog):
             try:
                 self._matplot_view_elev = float(camera.get("elev", self._matplot_view_elev))
                 self._matplot_view_azim = float(camera.get("azim", self._matplot_view_azim))
+                self._graph_perspective_enabled = bool(camera.get("perspective", False))
+                if hasattr(self, "btn_perspective_view"):
+                    self.btn_perspective_view.setChecked(self._graph_perspective_enabled)
             except (TypeError, ValueError):
                 pass
             self._sync_graph_toolbar_state()
@@ -3406,6 +3432,7 @@ class AdvancedEquationDialog(QDialog):
         plotter = self.pyvista_plotter
         if previous_camera is not None:
             plotter.camera_position = previous_camera
+            self._apply_pyvista_projection(plotter)
             try:
                 plotter.reset_camera_clipping_range()
             except AttributeError:
@@ -3448,10 +3475,26 @@ class AdvancedEquationDialog(QDialog):
         view_up = (0.0, 1.0, 0.0) if abs(float(direction[2])) > 0.92 else (0.0, 0.0, 1.0)
         position = center + direction * distance
         plotter.camera_position = (tuple(position), tuple(center), view_up)
+        self._apply_pyvista_projection(plotter)
         try:
             plotter.reset_camera_clipping_range()
         except AttributeError:
             pass
+
+    def _apply_pyvista_projection(self, plotter):
+        camera = getattr(plotter, "camera", None)
+        if camera is None:
+            return
+        try:
+            if self._graph_perspective_enabled:
+                camera.parallel_projection_off()
+            else:
+                camera.parallel_projection_on()
+        except Exception:
+            try:
+                camera.parallel_projection = not bool(self._graph_perspective_enabled)
+            except Exception:
+                pass
 
     def _redraw_matplot_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str, *, preserve_view: bool = False):
         self.plot_stack.setCurrentWidget(self.matplot_canvas)
@@ -3536,6 +3579,7 @@ class AdvancedEquationDialog(QDialog):
         axes.set_zlabel("$F(x,y)$", labelpad=8, fontsize=9, color="#0F172A")
         axes.set_box_aspect((1.35, 1.0, 0.62))
         axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)
+        self._apply_matplot_projection(axes)
         if previous_limits is not None:
             axes.set_xlim3d(previous_limits[0])
             axes.set_ylim3d(previous_limits[1])
