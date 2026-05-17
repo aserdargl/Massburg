@@ -155,6 +155,15 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("row_background_css", source)
         self.assertNotIn("_qcolor_to_rgba_css", source)
 
+    def test_main_surfaces_do_not_use_old_yellow_palette(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn("QDialog#AdvancedEquationDialog {\n                background: #F4F7FA;", source)
+        self.assertIn("QFrame#AdvancedPanel {\n                background: #FFFFFF;", source)
+        self.assertIn("border: 1px solid #CBD5E1", source)
+        for old_color in ("#FFF8E8", "#FFFDF4", "#D8BC67", "#B89C45"):
+            self.assertNotIn(old_color, source)
+
     def test_matplot_pyvista_engine_buttons_replace_resolution_path(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 

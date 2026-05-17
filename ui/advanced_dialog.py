@@ -1365,13 +1365,13 @@ class AdvancedEquationDialog(QDialog):
         self.setStyleSheet(
             """
             QDialog#AdvancedEquationDialog {
-                background: #FFF8E8;
+                background: #F4F7FA;
                 font-family: "Segoe UI";
                 font-size: 10pt;
             }
             QFrame#AdvancedStudioHeader {
                 background: #123945;
-                border: 1px solid #B89C45;
+                border: 1px solid #5F758A;
                 border-radius: 5px;
             }
             QLabel#AdvancedStudioTitle {
@@ -1394,13 +1394,13 @@ class AdvancedEquationDialog(QDialog):
                 background: #3B6593;
             }
             QFrame#AdvancedEquationTypePanel {
-                background: #FFFDF4;
-                border: 1px solid #D8BC67;
+                background: #FFFFFF;
+                border: 1px solid #CBD5E1;
                 border-radius: 7px;
             }
             QFrame#AdvancedTopSettingsToolbar {
-                background: #FFFDF4;
-                border: 1px solid #D8BC67;
+                background: #FFFFFF;
+                border: 1px solid #CBD5E1;
                 border-radius: 7px;
             }
             QFrame#AdvancedEquationEditCluster,
@@ -1419,11 +1419,11 @@ class AdvancedEquationDialog(QDialog):
                 background: transparent;
             }
             QSplitter#AdvancedContentSplitter::handle {
-                background: #D8BC67;
+                background: #A8B6C8;
                 border-radius: 3px;
             }
             QSplitter#AdvancedContentSplitter::handle:hover {
-                background: #B89C45;
+                background: #64748B;
             }
             QScrollArea#EquationTypeButtonScroll {
                 background: transparent;
@@ -1434,8 +1434,8 @@ class AdvancedEquationDialog(QDialog):
                 border: none;
             }
             QFrame#AdvancedPanel {
-                background: #FFFDF4;
-                border: 1px solid #D8BC67;
+                background: #FFFFFF;
+                border: 1px solid #CBD5E1;
                 border-radius: 7px;
             }
             QPushButton#EquationTypeButton {
