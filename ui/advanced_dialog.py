@@ -1798,9 +1798,9 @@ class AdvancedEquationDialog(QDialog):
                 background: #D8E4F2;
             }
             QPushButton#GeometryPreviewObjectButton:checked {
-                background: #DCFCE7;
-                border-color: #16A34A;
-                color: #166534;
+                background: #D7E3D1;
+                border-color: #6F8F72;
+                color: #244329;
             }
             QPushButton#EquationDomainButton {
                 background: #F8FBFF;
@@ -1833,9 +1833,9 @@ class AdvancedEquationDialog(QDialog):
                 border-color: #7EA6D9;
             }
             QPushButton#EquationDomainSameButton:checked {
-                background: #DCFCE7;
-                border-color: #16A34A;
-                color: #166534;
+                background: #D7E3D1;
+                border-color: #6F8F72;
+                color: #244329;
             }
             QLabel#AdvancedVariableSectionTitle {
                 color: #18324B;
@@ -1865,7 +1865,9 @@ class AdvancedEquationDialog(QDialog):
                 background: rgba(216, 228, 242, 165);
             }
             QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton:checked {
-                background: rgba(220, 252, 231, 155);
+                background: rgba(215, 227, 209, 175);
+                border-color: #6F8F72;
+                color: #244329;
             }
             QTableWidget#AdvancedVariableTable,
             QTableWidget#AdvancedEquationVariableTable {
