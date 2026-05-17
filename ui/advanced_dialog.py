@@ -97,6 +97,77 @@ EQUATION_TYPE_BUTTON_LABELS = {
     "System/Intersection": "System/Inter",
     "Differential/ODE": "Diff/ODE",
 }
+ADVANCED_EXAMPLE_DEFAULTS = {
+    "Explicit": {
+        "equations": [{"label": "F(x,y)", "expression": "sin(x)*cos(y)", "range_min": -1.0, "range_max": 1.0}],
+        "variables": [
+            {"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 2},
+            {"name": "y", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 2},
+        ],
+        "plot_mode": "3D",
+    },
+    "Implicit": {
+        "equations": [{"label": "Gyroid(x,y,z)", "expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", "range_min": -10.0, "range_max": 10.0}],
+        "variables": [
+            {"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
+            {"name": "y", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
+            {"name": "z", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
+        ],
+        "plot_mode": "Implicit",
+        "implicit": {"expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", "iso": 0.0, "thickness": 0.0, "resolution": IMPLICIT_RESOLUTION_PRESETS["Med"]},
+    },
+    "Parametric Curve": {
+        "equations": [
+            {"label": "x(t)", "expression": "cos(t)", "range_min": -1.0, "range_max": 1.0},
+            {"label": "y(t)", "expression": "sin(t)", "range_min": -1.0, "range_max": 1.0},
+            {"label": "z(t)", "expression": "t/6.28", "range_min": -1.0, "range_max": 1.0},
+        ],
+        "variables": [{"name": "t", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2}],
+        "plot_mode": "2D",
+    },
+    "Parametric Surface": {
+        "equations": [{"label": "z(u,v)", "expression": "sin(u)*cos(v)", "range_min": -1.0, "range_max": 1.0}],
+        "variables": [
+            {"name": "u", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
+            {"name": "v", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2},
+        ],
+        "plot_mode": "3D",
+    },
+    "Polar/Cylindrical": {
+        "equations": [{"label": "r(theta)", "expression": "1+0.35*cos(6*theta)", "range_min": 0.0, "range_max": 1.5}],
+        "variables": [{"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 0.0, "precision": 2}],
+        "plot_mode": "2D",
+    },
+    "Spherical": {
+        "equations": [{"label": "r(theta,phi)", "expression": "1+0.25*sin(3*theta)*cos(2*phi)", "range_min": 0.0, "range_max": 1.5}],
+        "variables": [
+            {"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 1.57, "precision": 2},
+            {"name": "phi", "minimum": 0.0, "maximum": 3.14, "current": 1.57, "precision": 2},
+        ],
+        "plot_mode": "3D",
+    },
+    "Inequality/Region": {
+        "equations": [{"label": "Region(x,y)", "expression": "where(x*x+y*y<25, 1, 0)", "range_min": 0.5, "range_max": 1.5}],
+        "variables": [
+            {"name": "x", "minimum": -8.0, "maximum": 8.0, "current": 0.0, "precision": 2},
+            {"name": "y", "minimum": -8.0, "maximum": 8.0, "current": 0.0, "precision": 2},
+        ],
+        "plot_mode": "3D",
+    },
+    "System/Intersection": {
+        "equations": [
+            {"label": "F(x)", "expression": "sin(x)", "range_min": -1.0, "range_max": 1.0},
+            {"label": "G(x)", "expression": "0.25*x", "range_min": -1.0, "range_max": 1.0},
+        ],
+        "variables": [{"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 2}],
+        "plot_mode": "2D",
+    },
+    "Differential/ODE": {
+        "equations": [{"label": "y(x)", "expression": "exp(-0.2*x)*sin(x)", "range_min": -1.0, "range_max": 1.0}],
+        "variables": [{"name": "x", "minimum": 0.0, "maximum": 12.0, "current": 2.0, "precision": 2}],
+        "plot_mode": "2D",
+    },
+}
 EQ_COL_PRECISION = 0
 EQ_COL_MIN_INCLUSIVE = 1
 EQ_COL_MIN = 2
@@ -798,7 +869,7 @@ class AdvancedEquationDialog(QDialog):
             button_row.addWidget(button)
         button_row.addStretch(1)
         self.equation_type_buttons["Explicit"].setChecked(True)
-        self.equation_type_group.buttonClicked.connect(lambda button: self._set_equation_type(str(button.property("equationTypeName") or button.text())))
+        self.equation_type_group.buttonClicked.connect(lambda button: self._set_equation_type(str(button.property("equationTypeName") or button.text()), load_example=True))
 
         button_scroll = QScrollArea()
         button_scroll.setObjectName("EquationTypeButtonScroll")
@@ -997,11 +1068,15 @@ class AdvancedEquationDialog(QDialog):
                 return name
         return "Explicit"
 
-    def _set_equation_type(self, name: str, *, schedule: bool = True):
+    def _set_equation_type(self, name: str, *, schedule: bool = True, load_example: bool = False):
         if name not in getattr(self, "equation_type_buttons", {}):
             name = "Explicit"
         button = self.equation_type_buttons[name]
         button.setChecked(True)
+        if load_example:
+            self._apply_advanced_state_payload(self._advanced_example_payload(name))
+            self.status.setText(f"{name} example loaded.")
+            return
         self._sync_graph_toolbar_state()
         if schedule:
             self._schedule_redraw()
@@ -1781,27 +1856,30 @@ class AdvancedEquationDialog(QDialog):
         self.status.setText(f"Advanced opened: {path.name}")
 
     def _new_advanced_state(self):
-        self._apply_advanced_state_payload(
-            {
-                "version": ADVANCED_STATE_VERSION,
-                "equations": [{"label": "F(x)", "expression": "sin(x)"}],
-                "variables": [{"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 0}],
-                "angle_unit": "radian",
-                "equation_type": "Explicit",
-                "plot_mode": "2D",
-                "plot_engine": "matplot",
-                "show_point": True,
-                "implicit": {
-                    "expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)",
-                    "iso": 0.0,
-                    "thickness": 0.0,
-                    "resolution": IMPLICIT_RESOLUTION_PRESETS["Med"],
-                },
-                "camera": {"elev": 26.0, "azim": -55.0},
-            }
-        )
+        self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))
         self._schedule_redraw()
         self.status.setText("New Advanced setup.")
+
+    def _advanced_example_payload(self, equation_type: str) -> dict:
+        name = str(equation_type or "Explicit")
+        example = dict(ADVANCED_EXAMPLE_DEFAULTS.get(name) or ADVANCED_EXAMPLE_DEFAULTS["Explicit"])
+        implicit = dict(example.get("implicit") or {})
+        implicit.setdefault("expression", "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)")
+        implicit.setdefault("iso", 0.0)
+        implicit.setdefault("thickness", 0.0)
+        implicit.setdefault("resolution", IMPLICIT_RESOLUTION_PRESETS["Med"])
+        return {
+            "version": ADVANCED_STATE_VERSION,
+            "equations": [dict(equation) for equation in example.get("equations", [])],
+            "variables": [dict(variable) for variable in example.get("variables", [])],
+            "angle_unit": str(example.get("angle_unit") or "radian"),
+            "equation_type": name,
+            "plot_mode": str(example.get("plot_mode") or "2D"),
+            "plot_engine": str(example.get("plot_engine") or "matplot"),
+            "show_point": bool(example.get("show_point", True)),
+            "implicit": implicit,
+            "camera": dict(example.get("camera") or {"elev": 26.0, "azim": -55.0}),
+        }
 
     def _load_saved_advanced_state(self):
         path = self._advanced_state_path()
@@ -1879,8 +1957,10 @@ class AdvancedEquationDialog(QDialog):
         else:
             self.btn_angle_radian.setChecked(True)
         plot_mode = str(payload.get("plot_mode") or "2D")
-        self.btn_mode_3d.setChecked(plot_mode == "3D")
-        self.btn_mode_2d.setChecked(not self.btn_mode_3d.isChecked())
+        if plot_mode == "3D":
+            self.btn_mode_3d.setChecked(True)
+        else:
+            self.btn_mode_2d.setChecked(True)
         equation_type = str(payload.get("equation_type") or ("Implicit" if plot_mode == "Implicit" else "Explicit"))
         self._set_equation_type(equation_type, schedule=False)
         use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))

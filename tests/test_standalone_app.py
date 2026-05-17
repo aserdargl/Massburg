@@ -168,12 +168,30 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("button_row.addStretch(1)", source)
         self.assertIn('button.setProperty("equationTypeName", name)', source)
         self.assertIn("button.setFixedSize(100, 34)", source)
-        self.assertIn('self._set_equation_type(str(button.property("equationTypeName") or button.text()))', source)
+        self.assertIn('self._set_equation_type(str(button.property("equationTypeName") or button.text()), load_example=True)', source)
         self.assertNotIn("self.equation_type_stack = QStackedWidget()", source)
         self.assertNotIn("AdvancedEquationTypeSchema", source)
         self.assertIn("def _equation_type(self) -> str:", source)
         self.assertIn('"equation_type": self._equation_type()', source)
         self.assertIn('equation_type = str(payload.get("equation_type")', source)
+        self.assertIn("ADVANCED_EXAMPLE_DEFAULTS = {", source)
+        self.assertIn("def _advanced_example_payload(self, equation_type: str) -> dict:", source)
+        self.assertIn("load_example: bool = False", source)
+        self.assertIn("self._apply_advanced_state_payload(self._advanced_example_payload(name))", source)
+        self.assertIn('self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))', source)
+        self.assertIn('if plot_mode == "3D":\n            self.btn_mode_3d.setChecked(True)\n        else:\n            self.btn_mode_2d.setChecked(True)', source)
+        for example_type in (
+            '"Explicit"',
+            '"Implicit"',
+            '"Parametric Curve"',
+            '"Parametric Surface"',
+            '"Polar/Cylindrical"',
+            '"Spherical"',
+            '"Inequality/Region"',
+            '"System/Intersection"',
+            '"Differential/ODE"',
+        ):
+            self.assertIn(f"{example_type}: {{", source)
         self.assertIn('IMPLICIT_RESOLUTION_PRESETS = {"Low": 32, "Med": 48, "High": 64}', source)
         self.assertNotIn('self.btn_mode_implicit = self._make_graph_toolbar_button("Implicit"', source)
         self.assertIn('if self._equation_type() == "Implicit":', source)
@@ -281,7 +299,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("def _open_advanced_state(self):", source)
         self.assertIn("QFileDialog.getOpenFileName", source)
         self.assertIn("def _new_advanced_state(self):", source)
-        self.assertIn('"plot_engine": "matplot"', source)
+        self.assertIn('"plot_engine": str(example.get("plot_engine") or "matplot")', source)
         self.assertIn("self._create_graph_setting_buttons()", source)
         self.assertIn("layout.addWidget(self._build_top_settings_toolbar())", source)
         self.assertIn("QFrame#AdvancedTopSettingsToolbar", source)
