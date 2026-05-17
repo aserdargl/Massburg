@@ -411,39 +411,8 @@ class AdvancedEquationMixin:
         accent = self._equation_qcolor(row)
         accent.setAlpha(max(70, min(150, accent.alpha())))
         body = self._blend_table_color(accent, QColor("#FBFBF8"))
-        header = self._blend_table_color(accent, QColor("#DFE7E4"))
-        grid = self._blend_table_color(accent, QColor("#A7B5B0"))
         body_name = body.name()
-        header_name = header.name()
-        grid_name = grid.name()
-        self.equation_variable_table.setStyleSheet(
-            f"""
-            QTableWidget#AdvancedEquationVariableTable {{
-                border: 1px solid #5F6F6B;
-                border-radius: 5px;
-                background: {body_name};
-                gridline-color: {grid_name};
-                color: #1F2A2E;
-                font-size: 10pt;
-                padding: 0;
-            }}
-            QTableWidget#AdvancedEquationVariableTable::item {{
-                background: {body_name};
-                padding: 0;
-                margin: 0;
-            }}
-            QTableWidget#AdvancedEquationVariableTable QHeaderView::section {{
-                background: {header_name};
-                border: 0;
-                border-right: 1px solid {grid_name};
-                border-bottom: 1px solid {grid_name};
-                padding: 0;
-                color: #25312F;
-                font-size: 10pt;
-                font-weight: 600;
-            }}
-            """
-        )
+        self.equation_variable_table.setStyleSheet("")
         self.equation_variable_title.setStyleSheet(f"color: {self._equation_plot_qcolor(row).name()};")
         for variable_row in range(self.equation_variable_table.rowCount()):
             for column in range(self.equation_variable_table.columnCount()):
@@ -451,6 +420,31 @@ class AdvancedEquationMixin:
                 if item is not None:
                     item.setBackground(QBrush(body))
                     item.setForeground(QBrush(QColor("#111827")))
+                widget = self.equation_variable_table.cellWidget(variable_row, column)
+                if isinstance(widget, (CompactButtonStepper, CompactDoubleButtonStepper)):
+                    widget.setStyleSheet(
+                        f"""
+                        QWidget[compactStepper="true"] {{
+                            background: {body_name};
+                            border: 1px solid #829792;
+                            border-radius: 5px;
+                            outline: none;
+                        }}
+                        QWidget[compactStepper="true"]:hover {{
+                            background: {body_name};
+                            border-color: #6E8491;
+                        }}
+                        QLineEdit#CompactStepperField {{
+                            background: transparent;
+                            border: none;
+                            color: #1F2A2E;
+                            font-size: 11px;
+                            padding: 0 0 1px 1px;
+                            margin: 0;
+                            selection-background-color: #C9D8D2;
+                        }}
+                        """
+                    )
 
     @staticmethod
     def _make_equation_bound_item(inclusive: bool, *, lower: bool) -> QTableWidgetItem:
