@@ -83,8 +83,12 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("self.equation_table.setShowGrid(True)", source)
         self.assertIn("self.variable_table.setShowGrid(True)", source)
         self.assertIn("horizontalHeader().setMinimumSectionSize(12)", source)
+        self.assertIn("self.equation_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)", source)
+        self.assertNotIn("self.equation_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)", source)
+        self.assertNotIn("self.equation_table.horizontalHeader().setSectionResizeMode(EQ_COL_EXPRESSION, QHeaderView.ResizeMode.Stretch)", source)
         self.assertIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 14)", source)
         self.assertIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)", source)
+        self.assertIn("setColumnWidth(EQ_COL_EXPRESSION, 260)", source)
         self.assertNotIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 22)", source)
         self.assertNotIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 22)", source)
 

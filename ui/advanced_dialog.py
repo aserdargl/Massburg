@@ -455,15 +455,15 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.equation_table.horizontalHeader().setMinimumSectionSize(12)
         self.equation_table.setShowGrid(True)
-        for column in range(EQ_COL_EXPRESSION):
-            self.equation_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
-        self.equation_table.horizontalHeader().setSectionResizeMode(EQ_COL_EXPRESSION, QHeaderView.ResizeMode.Stretch)
+        for column in range(self.equation_table.columnCount()):
+            self.equation_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
         self.equation_table.setColumnWidth(EQ_COL_PRECISION, 38)
         self.equation_table.setColumnWidth(EQ_COL_MIN_INCLUSIVE, 14)
         self.equation_table.setColumnWidth(EQ_COL_MIN, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)
         self.equation_table.setColumnWidth(EQ_COL_NAME, 55)
+        self.equation_table.setColumnWidth(EQ_COL_EXPRESSION, 260)
         self.equation_table.setMinimumHeight(96)
         self.equation_table.setMaximumHeight(150)
         self.equation_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
