@@ -409,7 +409,7 @@ class ButtonSettingsDialog(QDialog):
 
 
 class STLSettingsDialog(QDialog):
-    def __init__(self, thickness: float, watertight: bool, resolution: int, parent=None):
+    def __init__(self, thickness: float, watertight: bool, resolution: int, fill_between: bool, parent=None):
         super().__init__(parent)
         self.setWindowTitle("STL Settings")
         self.setObjectName("STLSettingsDialog")
@@ -435,6 +435,10 @@ class STLSettingsDialog(QDialog):
         self.watertight_check = QCheckBox("Close/cap mesh when possible")
         self.watertight_check.setObjectName("STLWatertightCheck")
         self.watertight_check.setChecked(bool(watertight))
+        self.fill_between_check = QCheckBox("Fill between surface pairs")
+        self.fill_between_check.setObjectName("STLFillBetweenCheck")
+        self.fill_between_check.setChecked(bool(fill_between))
+        self.fill_between_check.setToolTip("For 3D surface equations, build a closed volume between each pair of visible surfaces.")
         self.resolution_spin = CompactButtonStepper(20, 180, max(20, min(180, int(resolution))))
         self.resolution_spin.setObjectName("STLCompactStepper")
         self.resolution_spin.setRange(20, 180)
@@ -448,6 +452,7 @@ class STLSettingsDialog(QDialog):
         form_layout.addWidget(self.thickness_spin, 0, 1)
         form_layout.addWidget(self.resolution_spin, 1, 1)
         form_layout.addWidget(self.watertight_check, 2, 0, 1, 2)
+        form_layout.addWidget(self.fill_between_check, 3, 0, 1, 2)
         form_layout.setColumnStretch(0, 1)
         form_layout.setColumnStretch(1, 0)
         layout.addWidget(form_panel)
@@ -471,20 +476,23 @@ class STLSettingsDialog(QDialog):
                 color: #24312E;
                 font-size: 9pt;
             }
-            QCheckBox#STLWatertightCheck {
+            QCheckBox#STLWatertightCheck,
+            QCheckBox#STLFillBetweenCheck {
                 color: #24312E;
                 font-size: 9pt;
                 spacing: 6px;
                 padding-top: 2px;
             }
-            QCheckBox#STLWatertightCheck::indicator {
+            QCheckBox#STLWatertightCheck::indicator,
+            QCheckBox#STLFillBetweenCheck::indicator {
                 width: 14px;
                 height: 14px;
                 border: 1px solid #829792;
                 border-radius: 3px;
                 background: #EEF3F1;
             }
-            QCheckBox#STLWatertightCheck::indicator:checked {
+            QCheckBox#STLWatertightCheck::indicator:checked,
+            QCheckBox#STLFillBetweenCheck::indicator:checked {
                 background: #7EA184;
                 border-color: #667E6B;
             }
@@ -504,8 +512,13 @@ class STLSettingsDialog(QDialog):
             """
         )
 
-    def values(self) -> tuple[float, bool, int]:
-        return float(self.thickness_spin.value()), bool(self.watertight_check.isChecked()), int(self.resolution_spin.value())
+    def values(self) -> tuple[float, bool, int, bool]:
+        return (
+            float(self.thickness_spin.value()),
+            bool(self.watertight_check.isChecked()),
+            int(self.resolution_spin.value()),
+            bool(self.fill_between_check.isChecked()),
+        )
 
 
 class EquationExamplesDialog(QDialog):
@@ -706,6 +719,7 @@ class AdvancedEquationDialog(QDialog):
         self._stl_thickness = 0.2
         self._stl_watertight = True
         self._stl_resolution = 70
+        self._stl_fill_between = False
         self._build_ui()
         self._disable_button_default_activation()
         self._set_dialog_style()
@@ -2845,6 +2859,7 @@ class AdvancedEquationDialog(QDialog):
                 "thickness": float(self._stl_thickness),
                 "watertight": bool(self._stl_watertight),
                 "resolution": int(self._stl_resolution),
+                "fill_between": bool(self._stl_fill_between),
             },
             "implicit": {
                 "iso": float(self.implicit_iso_spin.value()),
@@ -3146,6 +3161,7 @@ class AdvancedEquationDialog(QDialog):
                 self._stl_thickness = max(0.0, float(stl.get("thickness", self._stl_thickness)))
                 self._stl_watertight = bool(stl.get("watertight", self._stl_watertight))
                 self._stl_resolution = max(20, min(180, int(stl.get("resolution", self._stl_resolution))))
+                self._stl_fill_between = bool(stl.get("fill_between", self._stl_fill_between))
             except (TypeError, ValueError):
                 pass
             implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}
@@ -3843,13 +3859,14 @@ class AdvancedEquationDialog(QDialog):
         return IMPLICIT_RESOLUTION_PRESETS["Med"]
 
     def _show_stl_settings(self):
-        dialog = STLSettingsDialog(self._stl_thickness, self._stl_watertight, self._stl_resolution, self)
+        dialog = STLSettingsDialog(self._stl_thickness, self._stl_watertight, self._stl_resolution, self._stl_fill_between, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        self._stl_thickness, self._stl_watertight, self._stl_resolution = dialog.values()
+        self._stl_thickness, self._stl_watertight, self._stl_resolution, self._stl_fill_between = dialog.values()
         self.status.setText(
             f"STL settings: thickness={self._stl_thickness:.4g}, "
-            f"watertight={'on' if self._stl_watertight else 'off'}, resolution={self._stl_resolution}"
+            f"watertight={'on' if self._stl_watertight else 'off'}, "
+            f"resolution={self._stl_resolution}, fill between={'on' if self._stl_fill_between else 'off'}"
         )
 
     def _export_stl(self):
@@ -3969,6 +3986,7 @@ class AdvancedEquationDialog(QDialog):
         equation_context = {}
         point_context = {}
         meshes = []
+        surface_grids = []
         warnings = []
         skipped = []
         for index, (label, expression) in enumerate(equations):
@@ -3992,17 +4010,103 @@ class AdvancedEquationDialog(QDialog):
                 if symbol:
                     equation_context[symbol] = z_values
                     point_context[symbol] = result.point_z
+                surface_grids.append((label, result.x_grid, result.y_grid, z_values))
+                if self._stl_fill_between:
+                    continue
                 mesh = self._surface_grid_to_stl_mesh(result.x_grid, result.y_grid, z_values)
                 if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                     raise ValueError("No finite surface mesh.")
                 meshes.append(mesh)
             except Exception as exc:
                 skipped.append(f"{label}: {exc}")
+        if self._stl_fill_between:
+            for pair_index in range(0, len(surface_grids) - 1, 2):
+                lower_label, x_grid, y_grid, first_z = surface_grids[pair_index]
+                upper_label, _x_grid, _y_grid, second_z = surface_grids[pair_index + 1]
+                mesh = self._surface_grids_to_filled_stl_mesh(x_grid, y_grid, first_z, second_z)
+                if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                    skipped.append(f"{lower_label}/{upper_label}: no closed volume between these surfaces")
+                    continue
+                meshes.append(mesh)
+            if len(surface_grids) % 2:
+                warnings.append(f"Fill Between ignored unpaired surface: {surface_grids[-1][0]}")
         if not meshes:
             raise ValueError("No surface STL mesh could be generated. " + (" | ".join(skipped) if skipped else ""))
         if skipped:
             warnings.append("Skipped equations: " + " | ".join(skipped))
         return self._combine_stl_meshes(meshes), warnings
+
+    def _surface_grids_to_filled_stl_mesh(
+        self,
+        x_grid: np.ndarray,
+        y_grid: np.ndarray,
+        first_z: np.ndarray,
+        second_z: np.ndarray,
+    ):
+        x_grid = np.asarray(x_grid, dtype=float)
+        y_grid = np.asarray(y_grid, dtype=float)
+        first_z = np.asarray(first_z, dtype=float)
+        second_z = np.asarray(second_z, dtype=float)
+        if x_grid.shape != y_grid.shape or x_grid.shape != first_z.shape or first_z.shape != second_z.shape:
+            raise ValueError("Fill Between needs paired surfaces with matching x/y grids.")
+        valid_points = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(first_z) & np.isfinite(second_z)
+        if valid_points.shape[0] < 2 or valid_points.shape[1] < 2:
+            return None
+        lower_z = np.minimum(first_z, second_z)
+        upper_z = np.maximum(first_z, second_z)
+        rows, columns = x_grid.shape
+        upper_points = np.column_stack((x_grid.reshape(-1), y_grid.reshape(-1), upper_z.reshape(-1)))
+        lower_points = np.column_stack((x_grid.reshape(-1), y_grid.reshape(-1), lower_z.reshape(-1)))
+        points = np.vstack((upper_points, lower_points))
+        lower_offset = rows * columns
+
+        def upper_id(i: int, j: int) -> int:
+            return i * columns + j
+
+        def lower_id(i: int, j: int) -> int:
+            return lower_offset + i * columns + j
+
+        cell_valid = (
+            valid_points[:-1, :-1]
+            & valid_points[1:, :-1]
+            & valid_points[1:, 1:]
+            & valid_points[:-1, 1:]
+        )
+        faces: list[int] = []
+
+        def add_quad(a: int, b: int, c: int, d: int):
+            faces.extend([4, a, b, c, d])
+
+        for i in range(rows - 1):
+            for j in range(columns - 1):
+                if not bool(cell_valid[i, j]):
+                    continue
+                u00 = upper_id(i, j)
+                u10 = upper_id(i + 1, j)
+                u11 = upper_id(i + 1, j + 1)
+                u01 = upper_id(i, j + 1)
+                l00 = lower_id(i, j)
+                l10 = lower_id(i + 1, j)
+                l11 = lower_id(i + 1, j + 1)
+                l01 = lower_id(i, j + 1)
+                add_quad(u00, u10, u11, u01)
+                add_quad(l01, l11, l10, l00)
+                if i == 0 or not bool(cell_valid[i - 1, j]):
+                    add_quad(u00, u01, l01, l00)
+                if i == rows - 2 or not bool(cell_valid[i + 1, j]):
+                    add_quad(u10, l10, l11, u11)
+                if j == 0 or not bool(cell_valid[i, j - 1]):
+                    add_quad(u00, l00, l10, u10)
+                if j == columns - 2 or not bool(cell_valid[i, j + 1]):
+                    add_quad(u01, u11, l11, l01)
+        if not faces:
+            return None
+        mesh = pv.PolyData(points, np.asarray(faces, dtype=np.int64)).triangulate().clean()
+        try:
+            mesh.clear_data()
+        except Exception:
+            pass
+        return self._fill_mesh_holes(mesh) if self._stl_watertight else mesh
 
     def _surface_grid_to_stl_mesh(self, x_grid: np.ndarray, y_grid: np.ndarray, z_grid: np.ndarray):
         valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(z_grid)
