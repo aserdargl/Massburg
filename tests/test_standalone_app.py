@@ -218,6 +218,12 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("self.implicit_iso_spin", source)
         self.assertIn("self.implicit_thickness_spin", source)
         self.assertIn("button.setProperty(\"implicitResolution\", samples)", source)
+        self.assertIn("self.implicit_generate_cluster = self._build_implicit_generate_cluster()", source)
+        self.assertIn("def _build_implicit_generate_cluster(self) -> QFrame:", source)
+        self.assertIn("equation_buttons.addWidget(self.implicit_generate_cluster)", source)
+        self.assertIn("self.implicit_generate_cluster.setVisible(implicit)", source)
+        self.assertIn("Iso is the target value in F(x,y,z)=Iso", source)
+        self.assertIn("Thickness draws two nearby iso surfaces around Iso", source)
         self.assertIn('if self._plot_mode() == "Implicit":', source)
         self.assertIn("self._redraw_pyvista_implicit(variables, preserve_view=preserve_view)", source)
         self.assertIn("evaluate_advanced_implicit(", source)
@@ -369,6 +375,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("def _make_equation_button_cluster(self, object_name: str, *buttons: QPushButton) -> QFrame:", source)
         self.assertIn("QFrame#AdvancedEquationEditCluster", source)
         self.assertIn("QFrame#AdvancedEquationAngleCluster", source)
+        self.assertIn("QFrame#AdvancedImplicitGenerateCluster", source)
         self.assertIn("QFrame#AdvancedEquationGenerateCluster", source)
         button_block = source[source.index('equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationEditCluster"'):source.index("equation_row.addLayout(equation_buttons)")]
         expected_order = [
@@ -379,11 +386,13 @@ class StandaloneAppTest(unittest.TestCase):
             "btn_angle_degree",
             "btn_angle_radian",
             "btn_angle_gradian",
+            "implicit_generate_cluster",
             "AdvancedEquationGenerateCluster",
             "btn_generate_graph",
         ]
         positions = [button_block.index(name) for name in expected_order]
         self.assertEqual(positions, sorted(positions))
+        self.assertLess(button_block.index("implicit_generate_cluster"), button_block.index("AdvancedEquationGenerateCluster"))
         self.assertLess(button_block.index("equation_buttons.addStretch(1)"), button_block.index("AdvancedEquationGenerateCluster"))
         for graph_button in ("btn_matplot_engine", "btn_pyvista_engine", "btn_show_point"):
             self.assertNotIn(f"equation_buttons.addWidget(self.{graph_button})", source)

@@ -561,6 +561,8 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.equation_table.customContextMenuRequested.connect(self._show_equation_context_menu)
         equation_row.addWidget(self.equation_table)
+        self.implicit_controls = self._build_implicit_controls()
+        self.implicit_generate_cluster = self._build_implicit_generate_cluster()
 
         equation_buttons = QHBoxLayout()
         equation_buttons.setContentsMargins(0, 0, 0, 0)
@@ -582,6 +584,7 @@ class AdvancedEquationDialog(QDialog):
             self._make_equation_button_cluster("AdvancedEquationAngleCluster", self.btn_angle_degree, self.btn_angle_radian, self.btn_angle_gradian)
         )
         equation_buttons.addStretch(1)
+        equation_buttons.addWidget(self.implicit_generate_cluster)
         equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationGenerateCluster", self.btn_generate_graph))
         equation_row.addLayout(equation_buttons)
 
@@ -639,7 +642,6 @@ class AdvancedEquationDialog(QDialog):
         controls.addWidget(self.btn_remove)
         controls.addStretch(1)
         variable_layout.addLayout(controls)
-        self.implicit_controls = self._build_implicit_controls()
         variable_layout.addWidget(self.implicit_controls)
 
         self._build_graph_view_cluster()
@@ -1096,23 +1098,37 @@ class AdvancedEquationDialog(QDialog):
         self.implicit_expression_edit.setObjectName("AdvancedImplicitExpression")
         self.implicit_expression_edit.setToolTip("Implicit equation. TPMS example: sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)")
         self.implicit_expression_edit.textChanged.connect(lambda _text: self._schedule_redraw())
+        layout.addWidget(expression_label)
+        layout.addWidget(self.implicit_expression_edit, 1)
+        panel.setVisible(False)
+        return panel
 
+    def _build_implicit_generate_cluster(self) -> QFrame:
+        cluster = QFrame()
+        cluster.setObjectName("AdvancedImplicitGenerateCluster")
+        layout = QHBoxLayout(cluster)
+        layout.setContentsMargins(4, 3, 4, 3)
+        layout.setSpacing(4)
         iso_label = QLabel("Iso")
         iso_label.setObjectName("AdvancedLabel")
+        iso_label.setToolTip("Iso is the target value in F(x,y,z)=Iso. At Iso=0, the zero level surface is drawn.")
         self.implicit_iso_spin = CompactDoubleButtonStepper(-1.0e6, 1.0e6, 0.0)
         self.implicit_iso_spin.setObjectName("AdvancedImplicitSpin")
         self.implicit_iso_spin.setDecimals(6)
         self.implicit_iso_spin.setSingleStep(0.1)
         self.implicit_iso_spin.setFixedSize(58, 25)
+        self.implicit_iso_spin.setToolTip("Iso is the target value in F(x,y,z)=Iso. Changing it moves the level surface inside the same equation field.")
         self.implicit_iso_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         thickness_label = QLabel("Thick")
         thickness_label.setObjectName("AdvancedLabel")
+        thickness_label.setToolTip("Thickness draws two nearby iso surfaces around Iso: Iso - Thick/2 and Iso + Thick/2. It approximates a shell band, not transparency.")
         self.implicit_thickness_spin = CompactDoubleButtonStepper(0.0, 1.0e6, 0.0)
         self.implicit_thickness_spin.setObjectName("AdvancedImplicitSpin")
         self.implicit_thickness_spin.setDecimals(6)
         self.implicit_thickness_spin.setSingleStep(0.1)
         self.implicit_thickness_spin.setFixedSize(58, 25)
+        self.implicit_thickness_spin.setToolTip("Thickness draws two nearby iso surfaces around Iso. Use 0 for a single mathematical iso surface.")
         self.implicit_thickness_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         self.implicit_resolution_group = QButtonGroup(self)
@@ -1127,14 +1143,12 @@ class AdvancedEquationDialog(QDialog):
         self.implicit_resolution_buttons["Med"].setChecked(True)
         self.implicit_resolution_group.buttonClicked.connect(lambda _button: self._schedule_redraw())
 
-        layout.insertWidget(0, expression_label)
-        layout.insertWidget(1, self.implicit_expression_edit, 1)
-        layout.insertWidget(2, iso_label)
-        layout.insertWidget(3, self.implicit_iso_spin)
-        layout.insertWidget(4, thickness_label)
-        layout.insertWidget(5, self.implicit_thickness_spin)
-        panel.setVisible(False)
-        return panel
+        layout.insertWidget(0, iso_label)
+        layout.insertWidget(1, self.implicit_iso_spin)
+        layout.insertWidget(2, thickness_label)
+        layout.insertWidget(3, self.implicit_thickness_spin)
+        cluster.setVisible(False)
+        return cluster
 
     def _build_graph_view_cluster(self):
         self.graph_view_cluster = QWidget()
@@ -1209,6 +1223,8 @@ class AdvancedEquationDialog(QDialog):
         implicit = mode == "Implicit"
         if hasattr(self, "implicit_controls"):
             self.implicit_controls.setVisible(implicit)
+        if hasattr(self, "implicit_generate_cluster"):
+            self.implicit_generate_cluster.setVisible(implicit)
         self._sync_equation_range_columns(implicit)
         if hasattr(self, "btn_matplot_engine"):
             self.btn_matplot_engine.setEnabled(enabled and not implicit)
@@ -1326,6 +1342,7 @@ class AdvancedEquationDialog(QDialog):
             }
             QFrame#AdvancedEquationEditCluster,
             QFrame#AdvancedEquationAngleCluster,
+            QFrame#AdvancedImplicitGenerateCluster,
             QFrame#AdvancedEquationGenerateCluster {
                 background: rgba(255, 255, 255, 120);
                 border: 1px solid #D7E3EE;
