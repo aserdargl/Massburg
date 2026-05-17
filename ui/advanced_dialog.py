@@ -940,21 +940,20 @@ class AdvancedEquationDialog(QDialog):
     def _build_graph_view_cluster(self):
         self.graph_view_cluster = QWidget()
         self.graph_view_cluster.setObjectName("AdvancedGraphViewCluster")
-        self.graph_view_cluster.setFixedSize(58, 91)
+        self.graph_view_cluster.setFixedSize(35, 145)
         cluster_layout = QVBoxLayout(self.graph_view_cluster)
         cluster_layout.setContentsMargins(0, 0, 0, 0)
         cluster_layout.setSpacing(5)
-        self._paired_camera_view_next = {"TB": "top", "RL": "right"}
-        for label, primary_view, secondary_view, tooltip in (
-            ("TB", "top", "bottom", "Toggle top and bottom view"),
-            ("RL", "right", "left", "Toggle right and left view"),
+        for label, view_key, tooltip in (
+            ("T", "top", "Top view"),
+            ("B", "bottom", "Bottom view"),
+            ("R", "right", "Right side view"),
+            ("L", "left", "Left side view"),
         ):
-            button = self._make_graph_toolbar_button(label, 48, tooltip)
-            button.clicked.connect(
-                lambda _checked=False, pair=label, first=primary_view, second=secondary_view: self._toggle_paired_graph_camera_view(pair, first, second)
-            )
+            button = self._make_graph_toolbar_button(label, 25, tooltip)
+            button.clicked.connect(lambda _checked=False, key=view_key: self._set_graph_camera_view(key))
             cluster_layout.addWidget(button, 0, Qt.AlignmentFlag.AlignCenter)
-        self.btn_iso_view = self._make_graph_toolbar_button("ISO", 48, "Isometric view")
+        self.btn_iso_view = self._make_graph_toolbar_button("ISO", 32, "Isometric view")
         self.btn_iso_view.clicked.connect(lambda _checked=False: self._set_graph_camera_view("iso"))
         cluster_layout.addWidget(self.btn_iso_view, 0, Qt.AlignmentFlag.AlignCenter)
 
@@ -1076,12 +1075,6 @@ class AdvancedEquationDialog(QDialog):
             self._redraw_plot()
         elif self._plot_mode() in {"3D", "Implicit"}:
             self._redraw_plot()
-
-    def _toggle_paired_graph_camera_view(self, pair_key: str, first_view: str, second_view: str):
-        current = self._paired_camera_view_next.get(pair_key, first_view)
-        next_view = second_view if current == first_view else first_view
-        self._paired_camera_view_next[pair_key] = next_view
-        self._set_graph_camera_view(current)
 
     def _set_dialog_style(self):
         self.setStyleSheet(

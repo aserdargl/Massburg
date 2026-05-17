@@ -338,9 +338,16 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("plot_camera_buttons.addWidget(self.graph_view_cluster)", source)
         self.assertIn("plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)", source)
         graph_view_block = source[source.index("def _build_graph_view_cluster"):source.index("def _make_graph_toolbar_button")]
-        for label in ('"TB"', '"RL"', '"ISO"'):
+        for label in ('"T"', '"B"', '"R"', '"L"', '"ISO"'):
             self.assertIn(label, graph_view_block)
-        self.assertIn("def _toggle_paired_graph_camera_view", source)
+        self.assertIn('("T", "top", "Top view")', graph_view_block)
+        self.assertIn('("B", "bottom", "Bottom view")', graph_view_block)
+        self.assertIn('("R", "right", "Right side view")', graph_view_block)
+        self.assertIn('("L", "left", "Left side view")', graph_view_block)
+        self.assertNotIn('"TB"', graph_view_block)
+        self.assertNotIn('"RL"', graph_view_block)
+        self.assertNotIn("def _toggle_paired_graph_camera_view", source)
+        self.assertNotIn("_paired_camera_view_next", source)
         self.assertNotIn("plot_camera_buttons.addLayout(self._build_graph_detail_toolbar())", source)
         self.assertNotIn("plot_camera_buttons.addWidget(self.graph_arrow_cluster)", source)
         self.assertNotIn("def _build_graph_detail_toolbar", source)
