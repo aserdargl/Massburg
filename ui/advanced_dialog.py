@@ -22,8 +22,10 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QIcon, QPixmap, QValidator
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
+    QCheckBox,
     QColorDialog,
     QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
     QFrame,
@@ -36,6 +38,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSlider,
+    QSpinBox,
     QStyle,
     QStyleOptionViewItem,
     QStyledItemDelegate,
@@ -62,6 +65,7 @@ from widgets import NoWheelDoubleSpinBox, NoWheelSpinBox, plotter_stepper_style_
 SLIDER_STEPS = 1000
 ADVANCED_STEPPER_HEIGHT = 26
 ADVANCED_EQUATION_COLORS = ("#2563EB", "#DC2626", "#16A34A", "#9333EA", "#EA580C", "#0891B2")
+ADVANCED_COLOR_ALPHA = 128
 ADVANCED_STATE_VERSION = 1
 SURFACE_SAMPLE_COUNT = 70
 EQ_COL_PRECISION = 0
@@ -114,6 +118,85 @@ class AdvancedValueSpinBox(NoWheelDoubleSpinBox):
         if float(self.minimum()) <= value <= float(self.maximum()):
             return (QValidator.State.Acceptable, text, pos)
         return (QValidator.State.Intermediate, text, pos)
+
+
+class EquationColorDialog(QDialog):
+    def __init__(self, current: QColor, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Equation color")
+        self.setObjectName("EquationColorDialog")
+        self._apply_to_all = False
+        self._syncing_alpha = False
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(6)
+
+        self.color_dialog = QColorDialog(current, self)
+        self.color_dialog.setOptions(
+            QColorDialog.ColorDialogOption.DontUseNativeDialog
+            | QColorDialog.ColorDialogOption.NoButtons
+            | QColorDialog.ColorDialogOption.ShowAlphaChannel
+        )
+        self.color_dialog.currentColorChanged.connect(self._sync_alpha_from_color)
+        layout.addWidget(self.color_dialog)
+
+        alpha_row = QHBoxLayout()
+        alpha_row.setContentsMargins(0, 0, 0, 0)
+        alpha_row.setSpacing(5)
+        alpha_label = QLabel("Opacity")
+        alpha_label.setObjectName("AdvancedLabel")
+        self.alpha_spin = QSpinBox()
+        self.alpha_spin.setObjectName("WarmSpinBox")
+        self.alpha_spin.setRange(0, 100)
+        self.alpha_spin.setSuffix("%")
+        self.alpha_spin.setValue(round(current.alpha() / 255 * 100))
+        self.alpha_spin.setFixedSize(62, 25)
+        self.alpha_spin.setStyleSheet(plotter_stepper_style_sheet("QSpinBox#WarmSpinBox"))
+        self.alpha_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: #FFFFFF; }")
+        self.alpha_spin.valueChanged.connect(self._sync_alpha_to_color)
+        self.apply_all_check = QCheckBox("Apply to all")
+        self.apply_all_check.setObjectName("AdvancedLabel")
+        alpha_row.addWidget(alpha_label)
+        alpha_row.addWidget(self.alpha_spin)
+        alpha_row.addStretch(1)
+        alpha_row.addWidget(self.apply_all_check)
+        layout.addLayout(alpha_row)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.apply_all_button = buttons.addButton("Apply to all", QDialogButtonBox.ButtonRole.ActionRole)
+        self.apply_all_button.clicked.connect(self._accept_apply_to_all)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def _sync_alpha_to_color(self, value: int):
+        if self._syncing_alpha:
+            return
+        self._syncing_alpha = True
+        color = self.color_dialog.currentColor()
+        color.setAlpha(round(max(0, min(100, int(value))) / 100 * 255))
+        self.color_dialog.setCurrentColor(color)
+        self._syncing_alpha = False
+
+    def _sync_alpha_from_color(self, color: QColor):
+        if self._syncing_alpha:
+            return
+        self._syncing_alpha = True
+        self.alpha_spin.setValue(round(color.alpha() / 255 * 100))
+        self._syncing_alpha = False
+
+    def _accept_apply_to_all(self):
+        self._apply_to_all = True
+        self.accept()
+
+    def selected_color(self) -> QColor:
+        color = self.color_dialog.currentColor()
+        color.setAlpha(round(self.alpha_spin.value() / 100 * 255))
+        return color
+
+    def apply_to_all(self) -> bool:
+        return bool(self._apply_to_all or self.apply_all_check.isChecked())
 
 
 class AdvancedEquationDialog(QDialog):
@@ -806,7 +889,7 @@ class AdvancedEquationDialog(QDialog):
         maximum_spin = self._make_equation_range_spin(10.0, partial(self._on_equation_range_changed, row))
         minimum_inclusive_item = self._make_equation_bound_item(True, lower=True)
         maximum_inclusive_item = self._make_equation_bound_item(True, lower=False)
-        color = ADVANCED_EQUATION_COLORS[row % len(ADVANCED_EQUATION_COLORS)]
+        color = self._color_to_rgba_text(self._default_equation_color(row))
         color_item = QTableWidgetItem("")
         color_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
         color_item.setData(Qt.ItemDataRole.UserRole, color)
@@ -876,19 +959,23 @@ class AdvancedEquationDialog(QDialog):
         self._choose_equation_row_color(item)
 
     def _choose_equation_row_color(self, item: QTableWidgetItem):
-        current = QColor(str(item.data(Qt.ItemDataRole.UserRole) or ADVANCED_EQUATION_COLORS[item.row() % len(ADVANCED_EQUATION_COLORS)]))
-        selected = QColorDialog.getColor(current, self, "Equation color")
-        if not selected.isValid():
+        dialog = EquationColorDialog(self._equation_qcolor(item.row()), self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        color = selected.name()
-        item.setData(Qt.ItemDataRole.UserRole, color)
-        self._apply_equation_row_color(item.row(), color)
+        color = self._color_to_rgba_text(dialog.selected_color())
+        if dialog.apply_to_all():
+            for row in range(self.equation_table.rowCount()):
+                color_item = self.equation_table.item(row, EQ_COL_COLOR)
+                if color_item is not None:
+                    color_item.setData(Qt.ItemDataRole.UserRole, color)
+                self._apply_equation_row_color(row, color)
+        else:
+            item.setData(Qt.ItemDataRole.UserRole, color)
+            self._apply_equation_row_color(item.row(), color)
         self._schedule_redraw()
 
     def _apply_equation_row_color(self, row: int, color: str):
-        background = QColor(color)
-        if not background.isValid():
-            background = QColor(ADVANCED_EQUATION_COLORS[row % len(ADVANCED_EQUATION_COLORS)])
+        background = self._color_from_text(color, row)
         luminance = 0.299 * background.red() + 0.587 * background.green() + 0.114 * background.blue()
         foreground = QColor("#111827" if luminance > 150 else "#FFFFFF")
         for column in range(self.equation_table.columnCount()):
@@ -940,10 +1027,47 @@ class AdvancedEquationDialog(QDialog):
         item = self.equation_table.item(row, EQ_COL_VISIBLE)
         return item is None or bool(item.data(Qt.ItemDataRole.UserRole))
 
-    def _equation_color(self, row: int) -> str:
+    @staticmethod
+    def _color_to_rgba_text(color: QColor) -> str:
+        return f"#{color.red():02X}{color.green():02X}{color.blue():02X}{color.alpha():02X}"
+
+    @staticmethod
+    def _default_equation_color(row: int) -> QColor:
+        color = QColor(ADVANCED_EQUATION_COLORS[row % len(ADVANCED_EQUATION_COLORS)])
+        color.setAlpha(ADVANCED_COLOR_ALPHA)
+        return color
+
+    def _color_from_text(self, value: str, row: int) -> QColor:
+        text = str(value or "").strip()
+        if len(text) == 9 and text.startswith("#"):
+            try:
+                color = QColor(int(text[1:3], 16), int(text[3:5], 16), int(text[5:7], 16), int(text[7:9], 16))
+                if color.isValid():
+                    return color
+            except ValueError:
+                pass
+        color = QColor(text)
+        if color.isValid():
+            color.setAlpha(ADVANCED_COLOR_ALPHA if color.alpha() >= 255 else color.alpha())
+            return color
+        return self._default_equation_color(row)
+
+    def _equation_qcolor(self, row: int) -> QColor:
         item = self.equation_table.item(row, EQ_COL_COLOR)
-        color = str(item.data(Qt.ItemDataRole.UserRole) if item is not None else "")
-        return color if QColor(color).isValid() else ADVANCED_EQUATION_COLORS[row % len(ADVANCED_EQUATION_COLORS)]
+        return self._color_from_text(str(item.data(Qt.ItemDataRole.UserRole) if item is not None else ""), row)
+
+    def _equation_color(self, row: int) -> str:
+        return self._color_to_rgba_text(self._equation_qcolor(row))
+
+    def _equation_rgb_color(self, row: int) -> str:
+        return self._equation_qcolor(row).name()
+
+    def _equation_alpha_ratio(self, row: int) -> float:
+        return max(0.0, min(1.0, self._equation_qcolor(row).alphaF()))
+
+    def _equation_matplotlib_rgba(self, row: int) -> tuple[float, float, float, float]:
+        color = self._equation_qcolor(row)
+        return (color.redF(), color.greenF(), color.blueF(), color.alphaF())
 
     def _equation_precision_at(self, row: int) -> NoWheelSpinBox | None:
         widget = self.equation_table.cellWidget(row, EQ_COL_PRECISION)
@@ -1403,7 +1527,7 @@ class AdvancedEquationDialog(QDialog):
                         continue
                     if first_visible_result is None:
                         first_visible_result = result
-                    color = self._equation_color(index)
+                    color = self._equation_qcolor(index)
                     y_values = np.where(range_mask, result.y_values, np.nan)
                     curve = self.plot_widget.plot(result.x_values, y_values, pen=pg.mkPen(color, width=2))
                     self.plot_curve_items.append(curve)
@@ -1476,12 +1600,13 @@ class AdvancedEquationDialog(QDialog):
                 continue
             if first_result is None:
                 first_result = result
-            color = self._equation_color(index)
+            color = self._equation_rgb_color(index)
+            opacity = self._equation_alpha_ratio(index)
             grid = pv.StructuredGrid(result.x_grid, result.y_grid, filtered_z_values)
             plotter.add_mesh(
                 grid,
                 color=color,
-                opacity=0.66 if visible_count > 1 else 0.92,
+                opacity=opacity * (0.66 if visible_count > 1 else 0.92),
                 smooth_shading=True,
                 show_edges=True,
                 edge_color="#CBD5E1",
@@ -1489,7 +1614,7 @@ class AdvancedEquationDialog(QDialog):
             )
             if show_point and bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
                 point = pv.PolyData(np.array([[result.point_x, result.point_y, result.point_z]], dtype=float))
-                plotter.add_mesh(point, color=color, point_size=16, render_points_as_spheres=True)
+                plotter.add_mesh(point, color=color, opacity=opacity, point_size=16, render_points_as_spheres=True)
                 plotter.add_point_labels(
                     point,
                     [label],
@@ -1611,7 +1736,7 @@ class AdvancedEquationDialog(QDialog):
                 continue
             if first_result is None:
                 first_result = result
-            color = self._equation_color(index)
+            color = self._equation_matplotlib_rgba(index)
             surface_kwargs = {"color": color} if len(equations) > 1 else {"cmap": "viridis"}
             axes.plot_surface(
                 result.x_grid,
@@ -1620,7 +1745,7 @@ class AdvancedEquationDialog(QDialog):
                 edgecolor=edge_color,
                 linewidth=line_width,
                 antialiased=True,
-                alpha=alpha,
+                alpha=alpha * self._equation_alpha_ratio(index),
                 rstride=1,
                 cstride=1,
                 **surface_kwargs,

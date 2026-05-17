@@ -27,8 +27,8 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> s
     line_edit_selector = _selector_each(selector, " QLineEdit")
     return f"""
         {selector} {{
-            background: #E5E7EB;
-            border: 1px solid #9CA3AF;
+            background: #FFFFFF;
+            border: none;
             border-radius: 5px;
             color: #111827;
             font-size: 10pt;
@@ -38,12 +38,10 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> s
             max-height: 23px;
         }}
         {hover_selector} {{
-            background: #ECEFF1;
-            border-color: #6B7280;
+            background: #FFFFFF;
         }}
         {focus_selector} {{
-            background: #F8FAFC;
-            border-color: #2563EB;
+            background: #FFFFFF;
         }}
         {up_button_selector} {{
             subcontrol-origin: border;
@@ -79,6 +77,7 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> s
             padding: 0;
             margin: 0;
             border: none;
+            background: #FFFFFF;
         }}
     """
 

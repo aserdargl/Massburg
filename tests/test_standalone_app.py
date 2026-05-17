@@ -52,6 +52,8 @@ class StandaloneAppTest(unittest.TestCase):
 
         style = plotter_stepper_style_sheet("QSpinBox, QDoubleSpinBox")
 
+        self.assertIn("background: #FFFFFF", style)
+        self.assertIn("border: none", style)
         self.assertIn("image: url(file:///", style)
         self.assertIn("spin-up-blue.svg", style)
         self.assertIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
@@ -121,6 +123,20 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("json.dumps(self._advanced_state_payload()", source)
         self.assertIn("QFileDialog.getSaveFileName", source)
         self.assertIn('path = path.with_suffix(".json")', source)
+
+    def test_equation_colors_store_alpha_and_apply_to_all(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn("ADVANCED_COLOR_ALPHA = 128", source)
+        self.assertIn("class EquationColorDialog", source)
+        self.assertIn("QColorDialog.ColorDialogOption.ShowAlphaChannel", source)
+        self.assertIn('QCheckBox("Apply to all")', source)
+        self.assertIn('buttons.addButton("Apply to all"', source)
+        self.assertIn("def _color_to_rgba_text(color: QColor) -> str:", source)
+        self.assertIn("return f\"#{color.red():02X}{color.green():02X}{color.blue():02X}{color.alpha():02X}\"", source)
+        self.assertIn("for row in range(self.equation_table.rowCount()):", source)
+        self.assertIn("opacity=opacity * (0.66 if visible_count > 1 else 0.92)", source)
+        self.assertIn("alpha=alpha * self._equation_alpha_ratio(index)", source)
 
 
 if __name__ == "__main__":
