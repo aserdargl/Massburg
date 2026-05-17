@@ -2170,11 +2170,13 @@ class AdvancedEquationDialog(QDialog):
 
     def _redraw_plot(self):
         try:
+            preserve_view = bool(self._preserve_plot_view_on_redraw)
             variables = self._variables()
             angle_unit = self._angle_unit()
             self._sync_graph_toolbar_state()
             if self._plot_mode() == "Implicit":
-                self._redraw_pyvista_implicit(variables)
+                self._redraw_pyvista_implicit(variables, preserve_view=preserve_view)
+                self._preserve_plot_view_on_redraw = False
                 return
             equations = self._equation_entries()
             if self._plot_mode() == "3D":
@@ -2183,13 +2185,16 @@ class AdvancedEquationDialog(QDialog):
                 if not y_name:
                     raise ValueError("3D requires at least two variables.")
                 if self.btn_pyvista_engine.isChecked():
-                    self._redraw_pyvista_surface(equations, variables, x_name, y_name)
+                    self._redraw_pyvista_surface(equations, variables, x_name, y_name, preserve_view=preserve_view)
+                    self._preserve_plot_view_on_redraw = False
                     return
-                self._redraw_matplot_surface(equations, variables, x_name, y_name)
+                self._redraw_matplot_surface(equations, variables, x_name, y_name, preserve_view=preserve_view)
+                self._preserve_plot_view_on_redraw = False
                 return
             self.plot_stack.setCurrentWidget(self.plot_widget)
-            preserve_view = bool(self._preserve_plot_view_on_redraw)
             previous_view_range = self.plot_widget.viewRange() if preserve_view else None
+            if preserve_view:
+                self.plot_widget.disableAutoRange()
             self.plot_widget.setUpdatesEnabled(False)
             self._clear_2d_plot_items()
             status_parts = []
@@ -2248,17 +2253,19 @@ class AdvancedEquationDialog(QDialog):
         except Exception as exc:
             self._preserve_plot_view_on_redraw = False
             self.plot_widget.setUpdatesEnabled(True)
+            self.matplot_canvas.setUpdatesEnabled(True)
             self._clear_2d_plot_items()
             self.matplot_figure.clear()
             self.matplot_canvas.draw_idle()
             self.status.setText(str(exc))
 
-    def _redraw_pyvista_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str):
+    def _redraw_pyvista_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str, *, preserve_view: bool = False):
         self.plot_stack.setCurrentWidget(self.pyvista_widget)
         if pv is None or self.pyvista_plotter is None:
             self.status.setText("PyVistaQt needs a desktop graphics context. Use the normal app window to test this 3D engine.")
             return
         plotter = self.pyvista_plotter
+        previous_camera = plotter.camera_position if preserve_view else None
         plotter.clear()
         plotter.set_background("white")
         status_parts = []
@@ -2344,7 +2351,7 @@ class AdvancedEquationDialog(QDialog):
             line_width=1,
         )
         self._add_pyvista_scene_axes(plotter)
-        self._apply_pyvista_camera()
+        self._apply_pyvista_camera(previous_camera=previous_camera)
         plotter.render()
         self.status.setText(" | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
@@ -2357,12 +2364,13 @@ class AdvancedEquationDialog(QDialog):
     def _implicit_expression(self) -> str:
         return str(self.implicit_expression_edit.text() if hasattr(self, "implicit_expression_edit") else "").strip() or "0"
 
-    def _redraw_pyvista_implicit(self, variables: list[AdvancedVariable]):
+    def _redraw_pyvista_implicit(self, variables: list[AdvancedVariable], *, preserve_view: bool = False):
         self.plot_stack.setCurrentWidget(self.pyvista_widget)
         if pv is None or self.pyvista_plotter is None:
             self.status.setText("Implicit surfaces need PyVistaQt and a desktop graphics context.")
             return
         plotter = self.pyvista_plotter
+        previous_camera = plotter.camera_position if preserve_view else None
         plotter.clear()
         plotter.set_background("white")
         visible_equations = self._visible_equation_rows()
@@ -2434,7 +2442,7 @@ class AdvancedEquationDialog(QDialog):
             line_width=1,
         )
         self._add_pyvista_scene_axes(plotter)
-        self._apply_pyvista_camera()
+        self._apply_pyvista_camera(previous_camera=previous_camera)
         plotter.render()
         self.status.setText(
             f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()} | "
@@ -2462,10 +2470,17 @@ class AdvancedEquationDialog(QDialog):
         grid.point_data["F"] = np.asarray(values, dtype=float).ravel(order="F")
         return grid
 
-    def _apply_pyvista_camera(self):
+    def _apply_pyvista_camera(self, *, previous_camera=None):
         if self.pyvista_plotter is None:
             return
         plotter = self.pyvista_plotter
+        if previous_camera is not None:
+            plotter.camera_position = previous_camera
+            try:
+                plotter.reset_camera_clipping_range()
+            except AttributeError:
+                pass
+            return
         plotter.reset_camera()
         bounds = plotter.bounds
         spans = np.array(
@@ -2508,8 +2523,15 @@ class AdvancedEquationDialog(QDialog):
         except AttributeError:
             pass
 
-    def _redraw_matplot_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str):
+    def _redraw_matplot_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str, *, preserve_view: bool = False):
         self.plot_stack.setCurrentWidget(self.matplot_canvas)
+        previous_limits = None
+        if preserve_view and self.matplot_figure.axes:
+            previous_axes = self.matplot_figure.axes[0]
+            if hasattr(previous_axes, "get_xlim3d"):
+                previous_limits = (previous_axes.get_xlim3d(), previous_axes.get_ylim3d(), previous_axes.get_zlim3d())
+        if preserve_view:
+            self.matplot_canvas.setUpdatesEnabled(False)
         self.matplot_figure.clear()
         self.matplot_figure.patch.set_facecolor("#FFFFFF")
         axes = self.matplot_figure.add_subplot(111, projection="3d")
@@ -2572,6 +2594,8 @@ class AdvancedEquationDialog(QDialog):
             status_parts.append(f"{point_label}, {self._equation_range_text(index)}")
         if first_result is None:
             self.matplot_canvas.draw_idle()
+            if preserve_view:
+                self.matplot_canvas.setUpdatesEnabled(True)
             self.status.setText("No visible equations." + (f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""))
             return
         title = f"{self._equation_type()} example: {first_result.x_name}, {first_result.y_name} -> F"
@@ -2581,6 +2605,10 @@ class AdvancedEquationDialog(QDialog):
         axes.set_zlabel("$F(x,y)$", labelpad=8, fontsize=9, color="#0F172A")
         axes.set_box_aspect((1.35, 1.0, 0.62))
         axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)
+        if previous_limits is not None:
+            axes.set_xlim3d(previous_limits[0])
+            axes.set_ylim3d(previous_limits[1])
+            axes.set_zlim3d(previous_limits[2])
         axes.grid(True)
         for axis in (axes.xaxis, axes.yaxis, axes.zaxis):
             axis.pane.set_facecolor((0.98, 0.99, 1.0, 1.0))
@@ -2591,6 +2619,8 @@ class AdvancedEquationDialog(QDialog):
         axes.tick_params(axis="z", labelsize=8, colors="#334155", pad=2)
         self.matplot_figure.subplots_adjust(left=0.02, right=0.96, bottom=0.04, top=0.91)
         self.matplot_canvas.draw_idle()
+        if preserve_view:
+            self.matplot_canvas.setUpdatesEnabled(True)
         self.status.setText(" | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
     def _draw_visible_surface_point(self, axes, result, z_values, point_label: str, *, color: str = "#DC2626", offset_index: int = 0):
