@@ -473,13 +473,22 @@ class EquationExamplesDialog(QDialog):
 
 
 class EquationDomainDialog(QDialog):
-    def __init__(self, domain: dict | None, precision: int = 0, parent=None):
+    def __init__(
+        self,
+        domain: dict | None,
+        precision: int = 0,
+        parent=None,
+        default_domain: dict | None = None,
+        same_axes: set[str] | None = None,
+    ):
         super().__init__(parent)
         self.setWindowTitle("Equation Min-Max")
         self.setObjectName("EquationDomainDialog")
         self.setWindowFlag(Qt.WindowType.Tool, True)
         self._precision = max(0, min(12, int(precision)))
+        self._default_domain = default_domain or {}
         self._fields: dict[tuple[str, str], QLineEdit] = {}
+        self._same_buttons: dict[str, QPushButton] = {}
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -501,6 +510,20 @@ class EquationDomainDialog(QDialog):
                     edit.setText(self._format_value(float(value)))
                 self._fields[(axis, side)] = edit
                 row.addWidget(edit)
+            same_button = QPushButton("Same")
+            same_button.setObjectName("EquationDomainSameButton")
+            same_button.setCheckable(True)
+            same_button.setChecked(axis in (same_axes or set()))
+            same_button.setFixedSize(52, 24)
+            same_button.setToolTip(f"Apply {axis.upper()} min/max to all equations and future equations")
+            self._same_buttons[axis] = same_button
+            row.addWidget(same_button)
+            default_button = QPushButton("Def")
+            default_button.setObjectName("EquationDomainDefButton")
+            default_button.setFixedSize(42, 24)
+            default_button.setToolTip(f"Reset {axis.upper()} min/max to default values")
+            default_button.clicked.connect(lambda _checked=False, selected_axis=axis: self._set_axis_defaults(selected_axis))
+            row.addWidget(default_button)
             form.addRow(axis.upper(), row)
         layout.addLayout(form)
 
@@ -519,6 +542,20 @@ class EquationDomainDialog(QDialog):
     def _clear_fields(self):
         for edit in self._fields.values():
             edit.clear()
+
+    def _set_axis_defaults(self, axis: str):
+        self._set_axis_fields(axis, (self._default_domain or {}).get(axis) or {})
+
+    def _set_axis_fields(self, axis: str, values: dict):
+        for side in ("min", "max"):
+            edit = self._fields.get((axis, side))
+            if edit is None:
+                continue
+            value = values.get(side) if isinstance(values, dict) else None
+            edit.setText("" if value is None else self._format_value(float(value)))
+
+    def same_axes(self) -> set[str]:
+        return {axis for axis, button in self._same_buttons.items() if button.isChecked()}
 
     def selected_domain(self) -> dict:
         domain: dict[str, dict[str, float]] = {}
@@ -557,6 +594,8 @@ class AdvancedEquationDialog(QDialog):
         self._applying_state_payload = False
         self._active_equation_type = "Explicit"
         self._session_equation_states: dict[str, dict] = {}
+        self._shared_domain_axes: set[str] = set()
+        self._shared_equation_domains: dict[str, dict[str, float]] = {}
         self._button_styles = self._load_button_styles()
         self._matplot_view_elev = 26
         self._matplot_view_azim = -55
@@ -1599,6 +1638,26 @@ class AdvancedEquationDialog(QDialog):
                 background: #D7E5F3;
                 border-color: #476F9B;
             }
+            QPushButton#EquationDomainSameButton,
+            QPushButton#EquationDomainDefButton {
+                background: #F3F7FC;
+                border: 1px solid #A8B6C8;
+                border-radius: 4px;
+                color: #18324B;
+                padding: 0;
+                font-size: 8pt;
+                font-weight: 600;
+            }
+            QPushButton#EquationDomainSameButton:hover,
+            QPushButton#EquationDomainDefButton:hover {
+                background: #EAF4FF;
+                border-color: #7EA6D9;
+            }
+            QPushButton#EquationDomainSameButton:checked {
+                background: #DCFCE7;
+                border-color: #16A34A;
+                color: #166534;
+            }
             QWidget#AdvancedGraphViewCluster {
                 background: rgba(255, 255, 255, 185);
                 border: 1px solid #CBD5E1;
@@ -1753,7 +1812,7 @@ class AdvancedEquationDialog(QDialog):
         name_item = QTableWidgetItem(str(label or f"F(x{row})"))
         name_item.setData(EQ_ROLE_COLOR, color)
         name_item.setData(EQ_ROLE_VISIBLE, True)
-        name_item.setData(EQ_ROLE_DOMAIN, {})
+        name_item.setData(EQ_ROLE_DOMAIN, self._shared_domain_for_new_equation())
         name_item.setToolTip("Right-click this row for color and active/passive settings")
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
@@ -1765,6 +1824,7 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setCellWidget(row, EQ_COL_DOMAIN, domain_button)
         self.equation_table.setItem(row, EQ_COL_NAME, name_item)
         self.equation_table.setItem(row, EQ_COL_EXPRESSION, expression_item)
+        self._set_equation_domain(row, self._equation_domain(row))
         self._apply_equation_row_color(row, color)
         self.equation_table.setRowHeight(row, 25)
         self.equation_table.setCurrentCell(row, EQ_COL_EXPRESSION)
@@ -1831,10 +1891,19 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _show_equation_domain_dialog(self, row: int):
-        dialog = EquationDomainDialog(self._equation_domain(row) or self._default_equation_domain(), self._global_precision(), self)
+        default_domain = self._default_equation_domain()
+        dialog = EquationDomainDialog(
+            self._domain_with_shared_defaults(self._equation_domain(row) or default_domain),
+            self._global_precision(),
+            self,
+            default_domain=default_domain,
+            same_axes=set(self._shared_domain_axes),
+        )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        self._set_equation_domain(row, dialog.selected_domain())
+        domain = dialog.selected_domain()
+        self._set_equation_domain(row, domain)
+        self._set_shared_domain_axes(dialog.same_axes(), domain)
         self._schedule_redraw()
 
     def _set_equation_domain(self, row: int, domain: dict | None):
@@ -1860,6 +1929,46 @@ class AdvancedEquationDialog(QDialog):
         for axis in ("x", "y", "z"):
             defaults.setdefault(axis, {"min": -10.0, "max": 10.0})
         return defaults
+
+    def _domain_with_shared_defaults(self, domain: dict | None) -> dict:
+        clean_domain = self._clean_equation_domain(domain)
+        for axis in self._shared_domain_axes:
+            shared_axis = self._shared_equation_domains.get(axis)
+            if isinstance(shared_axis, dict):
+                clean_domain[axis] = dict(shared_axis)
+        return clean_domain
+
+    def _shared_domain_for_new_equation(self) -> dict:
+        domain: dict[str, dict[str, float]] = {}
+        for axis in self._shared_domain_axes:
+            shared_axis = self._shared_equation_domains.get(axis)
+            if isinstance(shared_axis, dict):
+                domain[axis] = dict(shared_axis)
+        return domain
+
+    def _set_shared_domain_axes(self, axes: set[str], source_domain: dict):
+        clean_source = self._clean_equation_domain(source_domain)
+        default_domain = self._default_equation_domain()
+        self._shared_domain_axes = {axis for axis in axes if axis in {"x", "y", "z"}}
+        for axis in tuple(self._shared_equation_domains):
+            if axis not in self._shared_domain_axes:
+                self._shared_equation_domains.pop(axis, None)
+        for axis in self._shared_domain_axes:
+            axis_domain = clean_source.get(axis) or default_domain.get(axis) or {}
+            if axis_domain:
+                self._shared_equation_domains[axis] = dict(axis_domain)
+        self._apply_shared_domains_to_equations()
+
+    def _apply_shared_domains_to_equations(self):
+        if not getattr(self, "_shared_domain_axes", set()):
+            return
+        for row in range(self.equation_table.rowCount()):
+            domain = self._equation_domain(row)
+            for axis in self._shared_domain_axes:
+                shared_axis = self._shared_equation_domains.get(axis)
+                if isinstance(shared_axis, dict):
+                    domain[axis] = dict(shared_axis)
+            self._set_equation_domain(row, domain)
 
     @staticmethod
     def _clean_equation_domain(domain: dict | None) -> dict:
@@ -2145,6 +2254,10 @@ class AdvancedEquationDialog(QDialog):
             "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
             "show_point": self._show_graph_point(),
             "precision": self._global_precision(),
+            "shared_domain": {
+                "axes": sorted(self._shared_domain_axes),
+                "domain": self._shared_domain_for_new_equation(),
+            },
             "implicit": {
                 "iso": float(self.implicit_iso_spin.value()),
                 "thickness": float(self.implicit_thickness_spin.value()),
@@ -2208,6 +2321,8 @@ class AdvancedEquationDialog(QDialog):
 
     def _new_advanced_state(self):
         self._session_equation_states.clear()
+        self._shared_domain_axes.clear()
+        self._shared_equation_domains.clear()
         self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))
         self._active_equation_type = "Explicit"
         self._schedule_redraw()
@@ -2310,7 +2425,11 @@ class AdvancedEquationDialog(QDialog):
         self._applying_state_payload = True
         equations = payload.get("equations") if isinstance(payload.get("equations"), list) else []
         variables = payload.get("variables") if isinstance(payload.get("variables"), list) else []
+        shared_domain = payload.get("shared_domain") if isinstance(payload.get("shared_domain"), dict) else {}
         try:
+            shared_axes = shared_domain.get("axes") if isinstance(shared_domain.get("axes"), list) else []
+            self._shared_domain_axes = {str(axis).lower() for axis in shared_axes if str(axis).lower() in {"x", "y", "z"}}
+            self._shared_equation_domains = self._clean_equation_domain(shared_domain.get("domain") if isinstance(shared_domain.get("domain"), dict) else {})
             self.equation_table.setRowCount(0)
             for index, equation in enumerate(equations or [{"label": "F(x)", "expression": "sin(x)"}]):
                 if not isinstance(equation, dict):
