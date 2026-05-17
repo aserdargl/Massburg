@@ -62,9 +62,7 @@ SLIDER_STEPS = 1000
 ADVANCED_STEPPER_HEIGHT = 26
 ADVANCED_EQUATION_COLORS = ("#2563EB", "#DC2626", "#16A34A", "#9333EA", "#EA580C", "#0891B2")
 ADVANCED_STATE_VERSION = 1
-GRAPH_RESOLUTION_MIN = 20
-GRAPH_RESOLUTION_MAX = 160
-GRAPH_RESOLUTION_DEFAULT = 70
+SURFACE_SAMPLE_COUNT = 70
 EQ_COL_PRECISION = 0
 EQ_COL_MIN_INCLUSIVE = 1
 EQ_COL_MIN = 2
@@ -180,12 +178,23 @@ class AdvancedEquationDialog(QDialog):
         equation_buttons = QHBoxLayout()
         equation_buttons.setContentsMargins(0, 0, 0, 0)
         equation_buttons.setSpacing(5)
+        self.engine_group = QButtonGroup(self)
+        self.engine_group.setExclusive(True)
+        self.btn_matplot_engine = QPushButton("MatPlot")
+        self.btn_matplot_engine.setObjectName("ToolWarmButton")
+        self.btn_matplot_engine.setFixedSize(65, 25)
+        self.btn_matplot_engine.setCheckable(True)
+        self.btn_matplot_engine.setChecked(True)
+        self.btn_matplot_engine.setToolTip("Use the MatPlot 3D engine")
+        self.btn_matplot_engine.clicked.connect(lambda _checked=False: self._schedule_redraw())
         self.btn_pyvista_engine = QPushButton("PyVista")
         self.btn_pyvista_engine.setObjectName("ToolWarmButton")
         self.btn_pyvista_engine.setFixedSize(65, 25)
         self.btn_pyvista_engine.setCheckable(True)
         self.btn_pyvista_engine.setToolTip("Use the academic PyVistaQt 3D engine")
         self.btn_pyvista_engine.clicked.connect(self._on_pyvista_engine_clicked)
+        self.engine_group.addButton(self.btn_matplot_engine)
+        self.engine_group.addButton(self.btn_pyvista_engine)
         self.angle_group = QButtonGroup(self)
         self.angle_group.setExclusive(True)
         self.btn_angle_degree = self._make_graph_toolbar_button("D", 25, "Use degrees for trig functions", checkable=True)
@@ -211,6 +220,7 @@ class AdvancedEquationDialog(QDialog):
         self.btn_save_advanced.setFixedSize(45, 25)
         self.btn_save_advanced.setToolTip("Save this Advanced setup separately")
         self.btn_save_advanced.clicked.connect(self._save_advanced_state)
+        equation_buttons.addWidget(self.btn_matplot_engine)
         equation_buttons.addWidget(self.btn_pyvista_engine)
         equation_buttons.addWidget(self.btn_angle_degree)
         equation_buttons.addWidget(self.btn_angle_radian)
@@ -393,28 +403,12 @@ class AdvancedEquationDialog(QDialog):
 
         self.btn_iso_view = self._make_graph_toolbar_button("ISO", 55, "Isometric view")
         self.btn_iso_view.clicked.connect(lambda _checked=False: self._set_graph_camera_view("iso"))
-        self.graph_resolution_label = QLabel("Res")
-        self.graph_resolution_label.setObjectName("AdvancedLabel")
-        self.graph_resolution_label.setFixedSize(28, 25)
-        self.graph_resolution_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.graph_resolution_spin = NoWheelSpinBox()
-        self.graph_resolution_spin.setObjectName("GraphResolutionSpin")
-        self.graph_resolution_spin.setRange(GRAPH_RESOLUTION_MIN, GRAPH_RESOLUTION_MAX)
-        self.graph_resolution_spin.setValue(GRAPH_RESOLUTION_DEFAULT)
-        self.graph_resolution_spin.setFixedSize(48, 25)
-        self.graph_resolution_spin.lineEdit().setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.graph_resolution_spin.setStyleSheet(self._advanced_stepper_style_sheet("QSpinBox#GraphResolutionSpin"))
-        self.graph_resolution_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; }")
-        self.graph_resolution_spin.setToolTip("Graph resolution samples")
-        self.graph_resolution_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         self.btn_fit_view = self._make_graph_toolbar_button("Fit", 35, "Center and fit the current graph")
         self.btn_fit_view.clicked.connect(self._fit_current_graph_view)
         self.btn_reset_view = self._make_graph_toolbar_button("Reset", 50, "Reset the current graph view")
         self.btn_reset_view.clicked.connect(self._reset_current_graph_view)
         toolbar.addWidget(self.btn_iso_view, 0, Qt.AlignmentFlag.AlignBottom)
-        toolbar.addWidget(self.graph_resolution_label, 0, Qt.AlignmentFlag.AlignBottom)
-        toolbar.addWidget(self.graph_resolution_spin, 0, Qt.AlignmentFlag.AlignBottom)
         toolbar.addWidget(self.btn_fit_view, 0, Qt.AlignmentFlag.AlignBottom)
         toolbar.addWidget(self.btn_reset_view, 0, Qt.AlignmentFlag.AlignBottom)
         toolbar.addStretch(1)
@@ -500,11 +494,14 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _sync_graph_toolbar_state(self):
+        enabled = self._plot_mode() == "3D"
+        if hasattr(self, "btn_matplot_engine"):
+            self.btn_matplot_engine.setEnabled(enabled)
         if hasattr(self, "btn_pyvista_engine"):
-            enabled = self._plot_mode() == "3D"
             self.btn_pyvista_engine.setEnabled(enabled and self._pyvista_runtime_available())
             if not self._pyvista_runtime_available():
                 self.btn_pyvista_engine.setToolTip("PyVistaQt needs a desktop graphics context. Install pyvistaqt and run with the normal Qt platform.")
+                self.btn_matplot_engine.setChecked(True)
 
     @staticmethod
     def _pyvista_runtime_available() -> bool:
@@ -1023,8 +1020,7 @@ class AdvancedEquationDialog(QDialog):
             "variables": variables,
             "angle_unit": self._angle_unit(),
             "plot_mode": self._plot_mode(),
-            "graph_resolution": self._graph_resolution_samples(),
-            "pyvista": bool(self.btn_pyvista_engine.isChecked()),
+            "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
             "camera": {"elev": float(self._matplot_view_elev), "azim": float(self._matplot_view_azim)},
         }
 
@@ -1114,12 +1110,9 @@ class AdvancedEquationDialog(QDialog):
             self.btn_angle_radian.setChecked(True)
         self.btn_mode_3d.setChecked(str(payload.get("plot_mode") or "2D") == "3D")
         self.btn_mode_2d.setChecked(not self.btn_mode_3d.isChecked())
-        try:
-            graph_resolution = int(payload.get("graph_resolution", GRAPH_RESOLUTION_DEFAULT) or GRAPH_RESOLUTION_DEFAULT)
-        except (TypeError, ValueError):
-            graph_resolution = GRAPH_RESOLUTION_DEFAULT
-        self.graph_resolution_spin.setValue(max(GRAPH_RESOLUTION_MIN, min(GRAPH_RESOLUTION_MAX, graph_resolution)))
-        self.btn_pyvista_engine.setChecked(bool(payload.get("pyvista", False)))
+        use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))
+        self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
+        self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
         camera = payload.get("camera") if isinstance(payload.get("camera"), dict) else {}
         try:
             self._matplot_view_elev = float(camera.get("elev", self._matplot_view_elev))
@@ -1346,7 +1339,6 @@ class AdvancedEquationDialog(QDialog):
                     expression,
                     variables,
                     self._sweep_name(variables),
-                    samples=self._plot_sample_count(),
                     context_overrides=equation_context,
                     callable_aliases=aliases,
                     angle_unit=angle_unit,
@@ -1386,14 +1378,6 @@ class AdvancedEquationDialog(QDialog):
             self.matplot_canvas.draw_idle()
             self.status.setText(str(exc))
 
-    def _graph_resolution_samples(self) -> int:
-        spin = getattr(self, "graph_resolution_spin", None)
-        value = int(spin.value()) if spin is not None else GRAPH_RESOLUTION_DEFAULT
-        return max(GRAPH_RESOLUTION_MIN, min(GRAPH_RESOLUTION_MAX, value))
-
-    def _plot_sample_count(self) -> int:
-        return max(50, min(2000, self._graph_resolution_samples() * 10))
-
     def _redraw_pyvista_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str):
         self.plot_stack.setCurrentWidget(self.pyvista_widget)
         if pv is None or self.pyvista_plotter is None:
@@ -1414,7 +1398,7 @@ class AdvancedEquationDialog(QDialog):
                 variables,
                 x_name,
                 y_name,
-                samples=self._graph_resolution_samples(),
+                samples=SURFACE_SAMPLE_COUNT,
                 context_overrides=equation_context,
                 point_context_overrides=point_context,
                 callable_aliases=aliases,
@@ -1533,7 +1517,7 @@ class AdvancedEquationDialog(QDialog):
         self.plot_stack.setCurrentWidget(self.matplot_canvas)
         self.matplot_figure.clear()
         axes = self.matplot_figure.add_subplot(111, projection="3d")
-        sample_count = self._graph_resolution_samples()
+        sample_count = SURFACE_SAMPLE_COUNT
         edge_color = "#64748B" if sample_count <= 45 else "#FFFFFF"
         line_width = 0.22 if sample_count <= 45 else 0.12
         alpha = 0.68 if len(equations) > 1 else (0.88 if sample_count <= 45 else 0.92)

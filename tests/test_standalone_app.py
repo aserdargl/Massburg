@@ -66,15 +66,25 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 22)", source)
         self.assertNotIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 22)", source)
 
-    def test_graph_resolution_replaces_preview_detail_path(self):
+    def test_matplot_pyvista_engine_buttons_replace_resolution_path(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
-        self.assertIn("GRAPH_RESOLUTION_DEFAULT = 70", source)
-        self.assertIn("graph_resolution_spin", source)
-        self.assertIn("\"graph_resolution\": self._graph_resolution_samples()", source)
-        self.assertIn("samples=self._graph_resolution_samples()", source)
-        self.assertIn("samples=self._plot_sample_count()", source)
-        for forbidden in ("btn_surface_preview", "btn_surface_detail", "surface_draw_group", "surface_mode"):
+        self.assertIn('QPushButton("MatPlot")', source)
+        self.assertIn('QPushButton("PyVista")', source)
+        self.assertIn("self.engine_group.setExclusive(True)", source)
+        self.assertIn('"plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot"', source)
+        self.assertIn("samples=SURFACE_SAMPLE_COUNT", source)
+        for forbidden in (
+            "btn_surface_preview",
+            "btn_surface_detail",
+            "surface_draw_group",
+            "surface_mode",
+            "graph_resolution",
+            "GRAPH_RESOLUTION",
+            "_graph_resolution_samples",
+            "_plot_sample_count",
+            "graph_resolution_spin",
+        ):
             self.assertNotIn(forbidden, source)
 
     def test_buttons_use_dataprep_advanced_style(self):
