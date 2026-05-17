@@ -41,6 +41,8 @@ class StandaloneAppTest(unittest.TestCase):
             "formula_evaluator.py",
             "app_utils.py",
             "widgets.py",
+            "assets/spin-up-blue.svg",
+            "assets/spin-down-blue.svg",
             "assets/massburg_icon.ico",
         ):
             self.assertTrue((ROOT / relative).exists(), relative)
@@ -60,12 +62,15 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("QSpinBox::down-button, QDoubleSpinBox::down-button", style)
         self.assertNotIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
         self.assertNotIn("image: url(", style)
-        self.assertNotIn("spin-up-blue.svg", style)
         widgets_source = (ROOT / "widgets.py").read_text(encoding="utf-8")
-        self.assertIn("class BlueSpinArrowStyle(QProxyStyle):", widgets_source)
-        self.assertIn("QStyle.PrimitiveElement.PE_IndicatorSpinUp", widgets_source)
-        self.assertIn('painter.setBrush(QColor("#2563EB"))', widgets_source)
-        self.assertIn("spinbox.setStyle(spinbox._blue_spin_arrow_style)", widgets_source)
+        self.assertIn("class CompactButtonStepper(QWidget):", widgets_source)
+        self.assertIn("class CompactDoubleButtonStepper(CompactButtonStepper):", widgets_source)
+        self.assertIn("class _CompactStepperArrow(QLabel):", widgets_source)
+        self.assertIn('self.setObjectName("CompactStepper")', widgets_source)
+        self.assertIn('QLineEdit#CompactStepperField', widgets_source)
+        self.assertIn('up_icon = QIcon(str(asset_dir / "spin-up-blue.svg"))', widgets_source)
+        self.assertIn('down_icon = QIcon(str(asset_dir / "spin-down-blue.svg"))', widgets_source)
+        self.assertNotIn("class BlueSpinArrowStyle", widgets_source)
 
     def test_equation_bound_columns_stay_tight(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
@@ -86,6 +91,11 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("gridline-color: #000000", source)
         self.assertIn("border-right: 1px solid #000000", source)
         self.assertIn("border-bottom: 1px solid #000000", source)
+        self.assertIn("QTableWidget#AdvancedEquationTable QHeaderView::section {\n                background: #EAF4FB;", source)
+        equation_item_style = source[source.index("QTableWidget#AdvancedEquationTable::item {"):source.index("QTableWidget#AdvancedEquationTable::item:selected")]
+        self.assertIn("padding: 0;", equation_item_style)
+        self.assertNotIn("border-right", equation_item_style)
+        self.assertNotIn("border-bottom", equation_item_style)
         self.assertIn("QTableWidget#AdvancedEquationTable::item:selected", source)
         self.assertIn("painter.fillRect(option.rect, background)", source)
         self.assertIn("EQ_COLORED_COLUMNS = {", source)

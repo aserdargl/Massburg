@@ -63,7 +63,7 @@ from advanced_math_service import (
     expression_variable_names,
 )
 from app_utils import attach_scientific_text_normalizer
-from widgets import NoWheelDoubleSpinBox, NoWheelSpinBox, plotter_stepper_style_sheet
+from widgets import CompactButtonStepper, CompactDoubleButtonStepper, NoWheelDoubleSpinBox, NoWheelSpinBox, plotter_stepper_style_sheet
 
 
 SLIDER_STEPS = 1000
@@ -829,26 +829,20 @@ class AdvancedEquationDialog(QDialog):
 
         iso_label = QLabel("Iso")
         iso_label.setObjectName("AdvancedLabel")
-        self.implicit_iso_spin = AdvancedValueSpinBox()
+        self.implicit_iso_spin = CompactDoubleButtonStepper(-1.0e6, 1.0e6, 0.0)
         self.implicit_iso_spin.setObjectName("AdvancedImplicitSpin")
-        self.implicit_iso_spin.setRange(-1.0e6, 1.0e6)
         self.implicit_iso_spin.setDecimals(6)
         self.implicit_iso_spin.setSingleStep(0.1)
         self.implicit_iso_spin.setFixedSize(58, 25)
-        self.implicit_iso_spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedImplicitSpin"))
-        self.implicit_iso_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
         self.implicit_iso_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         thickness_label = QLabel("Thick")
         thickness_label.setObjectName("AdvancedLabel")
-        self.implicit_thickness_spin = AdvancedValueSpinBox()
+        self.implicit_thickness_spin = CompactDoubleButtonStepper(0.0, 1.0e6, 0.0)
         self.implicit_thickness_spin.setObjectName("AdvancedImplicitSpin")
-        self.implicit_thickness_spin.setRange(0.0, 1.0e6)
         self.implicit_thickness_spin.setDecimals(6)
         self.implicit_thickness_spin.setSingleStep(0.1)
         self.implicit_thickness_spin.setFixedSize(58, 25)
-        self.implicit_thickness_spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedImplicitSpin"))
-        self.implicit_thickness_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
         self.implicit_thickness_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         self.implicit_resolution_group = QButtonGroup(self)
@@ -1156,17 +1150,15 @@ class AdvancedEquationDialog(QDialog):
                 padding: 0;
             }
             QTableWidget#AdvancedEquationTable::item {
-                padding: 0 4px;
+                padding: 0;
                 margin: 0;
-                border-right: 1px solid #000000;
-                border-bottom: 1px solid #000000;
             }
             QTableWidget#AdvancedEquationTable::item:selected {
                 background: #F1F5F9;
                 color: #111827;
             }
             QTableWidget#AdvancedEquationTable QHeaderView::section {
-                background: #F8FAFC;
+                background: #EAF4FB;
                 border: 0;
                 border-right: 1px solid #000000;
                 border-bottom: 1px solid #000000;
@@ -1246,16 +1238,9 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setCellWidget(row, 1, self._make_spin(minimum, partial(self._on_range_changed, row)))
         self.variable_table.setCellWidget(row, 2, self._make_spin(maximum, partial(self._on_range_changed, row)))
         self.variable_table.setCellWidget(row, 3, self._make_spin(current, partial(self._on_current_changed, row)))
-        precision = NoWheelSpinBox()
+        precision = CompactButtonStepper(0, 12, 0)
         precision.setObjectName("AdvancedPrecision")
-        precision.setRange(0, 12)
-        precision.setValue(0)
         precision.setFixedSize(45, 25)
-        precision.setContentsMargins(0, 0, 0, 0)
-        precision.lineEdit().setTextMargins(0, 0, 0, 0)
-        precision.lineEdit().setAlignment(Qt.AlignmentFlag.AlignCenter)
-        precision.setStyleSheet(self._advanced_stepper_style_sheet("QSpinBox#AdvancedPrecision"))
-        precision.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; }")
         precision.setToolTip("Decimal precision for this variable")
         precision.valueChanged.connect(partial(self._on_precision_changed, row))
         self.variable_table.setCellWidget(row, 4, precision)
@@ -1271,16 +1256,9 @@ class AdvancedEquationDialog(QDialog):
     def _add_equation_row(self, label: str, expression: str):
         row = self.equation_table.rowCount()
         self.equation_table.insertRow(row)
-        precision = NoWheelSpinBox()
+        precision = CompactButtonStepper(0, 12, 0)
         precision.setObjectName("AdvancedEquationPrecision")
-        precision.setRange(0, 12)
-        precision.setValue(0)
         precision.setFixedSize(38, 25)
-        precision.setContentsMargins(0, 0, 0, 0)
-        precision.lineEdit().setTextMargins(0, 0, 0, 0)
-        precision.lineEdit().setAlignment(Qt.AlignmentFlag.AlignCenter)
-        precision.setStyleSheet(self._advanced_stepper_style_sheet("QSpinBox#AdvancedEquationPrecision"))
-        precision.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; }")
         precision.setToolTip("Decimal precision for this function range")
         precision.valueChanged.connect(partial(self._on_equation_precision_changed, row))
         minimum_spin = self._make_equation_range_spin(-10.0, partial(self._on_equation_range_changed, row))
@@ -1500,13 +1478,13 @@ class AdvancedEquationDialog(QDialog):
         blended.setAlpha(255)
         return blended
 
-    def _equation_precision_at(self, row: int) -> NoWheelSpinBox | None:
+    def _equation_precision_at(self, row: int) -> CompactButtonStepper | None:
         widget = self.equation_table.cellWidget(row, EQ_COL_PRECISION)
-        return widget if isinstance(widget, NoWheelSpinBox) else None
+        return widget if isinstance(widget, CompactButtonStepper) else None
 
-    def _equation_range_spin_at(self, row: int, column: int) -> QDoubleSpinBox | None:
+    def _equation_range_spin_at(self, row: int, column: int) -> CompactDoubleButtonStepper | None:
         widget = self.equation_table.cellWidget(row, column)
-        return widget if isinstance(widget, QDoubleSpinBox) else None
+        return widget if isinstance(widget, CompactDoubleButtonStepper) else None
 
     def _equation_range(self, row: int) -> tuple[float, float]:
         minimum_spin = self._equation_range_spin_at(row, EQ_COL_MIN)
@@ -1781,37 +1759,23 @@ class AdvancedEquationDialog(QDialog):
             pass
         self._sync_graph_toolbar_state()
 
-    def _make_spin(self, value: float, callback) -> QDoubleSpinBox:
-        spin = AdvancedValueSpinBox()
+    def _make_spin(self, value: float, callback) -> CompactDoubleButtonStepper:
+        spin = CompactDoubleButtonStepper(-1.0e12, 1.0e12, float(value))
         spin.setObjectName("AdvancedSpin")
-        spin.setRange(-1.0e12, 1.0e12)
         spin.setDecimals(12)
         spin.setSingleStep(1.0)
-        spin.setKeyboardTracking(True)
         spin.setFixedSize(55, 25)
         spin.setContentsMargins(0, 0, 0, 0)
-        spin.setValue(float(value))
-        spin.lineEdit().setTextMargins(0, 0, 0, 0)
-        spin.lineEdit().setAlignment(Qt.AlignmentFlag.AlignCenter)
-        spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedSpin"))
-        spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; }")
         spin.valueChanged.connect(callback)
         return spin
 
-    def _make_equation_range_spin(self, value: float, callback) -> QDoubleSpinBox:
-        spin = AdvancedValueSpinBox()
+    def _make_equation_range_spin(self, value: float, callback) -> CompactDoubleButtonStepper:
+        spin = CompactDoubleButtonStepper(-1.0e12, 1.0e12, float(value))
         spin.setObjectName("AdvancedEquationRangeSpin")
-        spin.setRange(-1.0e12, 1.0e12)
         spin.setDecimals(12)
         spin.setSingleStep(1.0)
-        spin.setKeyboardTracking(True)
         spin.setFixedSize(55, 25)
         spin.setContentsMargins(0, 0, 0, 0)
-        spin.setValue(float(value))
-        spin.lineEdit().setTextMargins(0, 0, 0, 0)
-        spin.lineEdit().setAlignment(Qt.AlignmentFlag.AlignCenter)
-        spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedEquationRangeSpin"))
-        spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; }")
         spin.setToolTip("Function value drawing range")
         spin.valueChanged.connect(callback)
         return spin
@@ -1824,13 +1788,13 @@ class AdvancedEquationDialog(QDialog):
         item = self.variable_table.item(row, 0)
         return str(item.text() if item is not None else "").strip()
 
-    def _spin_at(self, row: int, column: int) -> QDoubleSpinBox | None:
+    def _spin_at(self, row: int, column: int) -> CompactDoubleButtonStepper | None:
         widget = self.variable_table.cellWidget(row, column)
-        return widget if isinstance(widget, QDoubleSpinBox) else None
+        return widget if isinstance(widget, CompactDoubleButtonStepper) else None
 
-    def _precision_at(self, row: int) -> NoWheelSpinBox | None:
+    def _precision_at(self, row: int) -> CompactButtonStepper | None:
         widget = self.variable_table.cellWidget(row, 4)
-        return widget if isinstance(widget, NoWheelSpinBox) else None
+        return widget if isinstance(widget, CompactButtonStepper) else None
 
     def _slider_at(self, row: int) -> QSlider | None:
         widget = self.variable_table.cellWidget(row, 5)
