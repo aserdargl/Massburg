@@ -124,6 +124,7 @@ class AdvancedEquationDialog(QDialog):
         self.resize(1150, 650)
         self.setMinimumSize(900, 520)
         self._syncing_controls = False
+        self._preserve_plot_view_on_redraw = False
         self._matplot_view_elev = 26
         self._matplot_view_azim = -55
         self._build_ui()
@@ -195,6 +196,13 @@ class AdvancedEquationDialog(QDialog):
         self.btn_pyvista_engine.clicked.connect(self._on_pyvista_engine_clicked)
         self.engine_group.addButton(self.btn_matplot_engine)
         self.engine_group.addButton(self.btn_pyvista_engine)
+        self.btn_show_point = QPushButton("Point")
+        self.btn_show_point.setObjectName("ToolWarmButton")
+        self.btn_show_point.setFixedSize(50, 25)
+        self.btn_show_point.setCheckable(True)
+        self.btn_show_point.setChecked(True)
+        self.btn_show_point.setToolTip("Show or hide the current graph point")
+        self.btn_show_point.clicked.connect(lambda _checked=False: self._schedule_redraw())
         self.angle_group = QButtonGroup(self)
         self.angle_group.setExclusive(True)
         self.btn_angle_degree = self._make_graph_toolbar_button("D", 25, "Use degrees for trig functions", checkable=True)
@@ -222,6 +230,7 @@ class AdvancedEquationDialog(QDialog):
         self.btn_save_advanced.clicked.connect(self._save_advanced_state)
         equation_buttons.addWidget(self.btn_matplot_engine)
         equation_buttons.addWidget(self.btn_pyvista_engine)
+        equation_buttons.addWidget(self.btn_show_point)
         equation_buttons.addWidget(self.btn_angle_degree)
         equation_buttons.addWidget(self.btn_angle_radian)
         equation_buttons.addWidget(self.btn_angle_gradian)
@@ -1021,6 +1030,7 @@ class AdvancedEquationDialog(QDialog):
             "angle_unit": self._angle_unit(),
             "plot_mode": self._plot_mode(),
             "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
+            "show_point": self._show_graph_point(),
             "camera": {"elev": float(self._matplot_view_elev), "azim": float(self._matplot_view_azim)},
         }
 
@@ -1113,6 +1123,7 @@ class AdvancedEquationDialog(QDialog):
         use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))
         self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
         self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
+        self.btn_show_point.setChecked(bool(payload.get("show_point", True)))
         camera = payload.get("camera") if isinstance(payload.get("camera"), dict) else {}
         try:
             self._matplot_view_elev = float(camera.get("elev", self._matplot_view_elev))
@@ -1222,7 +1233,7 @@ class AdvancedEquationDialog(QDialog):
             self._set_current_value(row, current)
         finally:
             self._syncing_controls = False
-        self._schedule_redraw()
+        self._schedule_redraw(preserve_view=True)
 
     def _sync_slider_from_current(self, row: int):
         slider = self._slider_at(row)
@@ -1235,6 +1246,10 @@ class AdvancedEquationDialog(QDialog):
             slider.setValue(int(max(0, min(SLIDER_STEPS, value))))
         finally:
             self._syncing_controls = False
+
+    def _show_graph_point(self) -> bool:
+        button = getattr(self, "btn_show_point", None)
+        return bool(button is None or button.isChecked())
 
     def _on_variable_name_changed(self, item: QTableWidgetItem):
         if item.column() == 0:
@@ -1301,8 +1316,9 @@ class AdvancedEquationDialog(QDialog):
             self.variable_table.removeRow(row)
             self._schedule_redraw()
 
-    def _schedule_redraw(self):
+    def _schedule_redraw(self, *, preserve_view: bool = False):
         if hasattr(self, "_redraw_timer"):
+            self._preserve_plot_view_on_redraw = bool(self._preserve_plot_view_on_redraw or preserve_view)
             self._redraw_timer.start()
 
     def _clear_2d_plot_items(self):
@@ -1329,50 +1345,63 @@ class AdvancedEquationDialog(QDialog):
                 self._redraw_matplot_surface(equations, variables, x_name, y_name)
                 return
             self.plot_stack.setCurrentWidget(self.plot_widget)
+            preserve_view = bool(self._preserve_plot_view_on_redraw)
+            previous_view_range = self.plot_widget.viewRange() if preserve_view else None
+            self.plot_widget.setUpdatesEnabled(False)
             self._clear_2d_plot_items()
             status_parts = []
             aliases = self._equation_aliases(equations)
             equation_context = {}
             first_visible_result = None
-            for index, (label, expression) in enumerate(equations):
-                result = evaluate_advanced_plot(
-                    expression,
-                    variables,
-                    self._sweep_name(variables),
-                    context_overrides=equation_context,
-                    callable_aliases=aliases,
-                    angle_unit=angle_unit,
-                )
-                symbol = advanced_equation_symbol(label)
-                if symbol:
-                    equation_context[symbol] = result.y_values
-                if not self._equation_visible(index):
-                    continue
-                range_mask = self._equation_range_mask(index, result.y_values)
-                if not range_mask.any():
-                    continue
-                if first_visible_result is None:
-                    first_visible_result = result
-                color = self._equation_color(index)
-                y_values = np.where(range_mask, result.y_values, np.nan)
-                curve = self.plot_widget.plot(result.x_values, y_values, pen=pg.mkPen(color, width=2))
-                self.plot_curve_items.append(curve)
-                point_visible = bool(self._equation_range_mask(index, np.array([result.point_y]))[0])
-                if point_visible:
-                    point = pg.ScatterPlotItem(size=10, brush=pg.mkBrush(color), pen=pg.mkPen("#FFFFFF", width=1))
-                    point.setData([result.point_x], [result.point_y])
-                    self.plot_widget.addItem(point)
-                    point_label = pg.TextItem(f"{label}: {result.point_y:.4g}", color="#111827", anchor=(0, 1))
-                    point_label.setZValue(10 + index)
-                    point_label.setPos(result.point_x, result.point_y)
-                    self.plot_widget.addItem(point_label)
-                    self.point_items.append(point)
-                    self.point_labels.append(point_label)
-                status_parts.append(f"{label}: {result.sweep_name}={result.point_x:.4g}, y={result.point_y:.4g}, {self._equation_range_text(index)}")
-            self.plot_widget.setLabel("bottom", first_visible_result.sweep_name if first_visible_result is not None else self._sweep_name(variables))
-            self.status.setText(" | ".join(status_parts) if status_parts else "No visible equations.")
-            self.plot_widget.enableAutoRange()
+            show_point = self._show_graph_point()
+            try:
+                for index, (label, expression) in enumerate(equations):
+                    result = evaluate_advanced_plot(
+                        expression,
+                        variables,
+                        self._sweep_name(variables),
+                        context_overrides=equation_context,
+                        callable_aliases=aliases,
+                        angle_unit=angle_unit,
+                    )
+                    symbol = advanced_equation_symbol(label)
+                    if symbol:
+                        equation_context[symbol] = result.y_values
+                    if not self._equation_visible(index):
+                        continue
+                    range_mask = self._equation_range_mask(index, result.y_values)
+                    if not range_mask.any():
+                        continue
+                    if first_visible_result is None:
+                        first_visible_result = result
+                    color = self._equation_color(index)
+                    y_values = np.where(range_mask, result.y_values, np.nan)
+                    curve = self.plot_widget.plot(result.x_values, y_values, pen=pg.mkPen(color, width=2))
+                    self.plot_curve_items.append(curve)
+                    point_visible = show_point and bool(self._equation_range_mask(index, np.array([result.point_y]))[0])
+                    if point_visible:
+                        point = pg.ScatterPlotItem(size=10, brush=pg.mkBrush(color), pen=pg.mkPen("#FFFFFF", width=1))
+                        point.setData([result.point_x], [result.point_y])
+                        self.plot_widget.addItem(point)
+                        point_label = pg.TextItem(f"{label}: {result.point_y:.4g}", color="#111827", anchor=(0, 1))
+                        point_label.setZValue(10 + index)
+                        point_label.setPos(result.point_x, result.point_y)
+                        self.plot_widget.addItem(point_label)
+                        self.point_items.append(point)
+                        self.point_labels.append(point_label)
+                    status_parts.append(f"{label}: {result.sweep_name}={result.point_x:.4g}, y={result.point_y:.4g}, {self._equation_range_text(index)}")
+                self.plot_widget.setLabel("bottom", first_visible_result.sweep_name if first_visible_result is not None else self._sweep_name(variables))
+                self.status.setText(" | ".join(status_parts) if status_parts else "No visible equations.")
+                if preserve_view and previous_view_range is not None:
+                    self.plot_widget.setRange(xRange=previous_view_range[0], yRange=previous_view_range[1], padding=0)
+                else:
+                    self.plot_widget.enableAutoRange()
+            finally:
+                self.plot_widget.setUpdatesEnabled(True)
+                self._preserve_plot_view_on_redraw = False
         except Exception as exc:
+            self._preserve_plot_view_on_redraw = False
+            self.plot_widget.setUpdatesEnabled(True)
             self._clear_2d_plot_items()
             self.matplot_figure.clear()
             self.matplot_canvas.draw_idle()
@@ -1391,6 +1420,7 @@ class AdvancedEquationDialog(QDialog):
         aliases = self._equation_aliases(equations)
         equation_context = {}
         point_context = {}
+        show_point = self._show_graph_point()
         visible_count = sum(1 for row in range(len(equations)) if self._equation_visible(row))
         for index, (label, expression) in enumerate(equations):
             result = evaluate_advanced_surface(
@@ -1428,7 +1458,7 @@ class AdvancedEquationDialog(QDialog):
                 edge_color="#CBD5E1",
                 line_width=0.35,
             )
-            if bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
+            if show_point and bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
                 point = pv.PolyData(np.array([[result.point_x, result.point_y, result.point_z]], dtype=float))
                 plotter.add_mesh(point, color=color, point_size=16, render_points_as_spheres=True)
                 plotter.add_point_labels(
@@ -1526,6 +1556,7 @@ class AdvancedEquationDialog(QDialog):
         aliases = self._equation_aliases(equations)
         equation_context = {}
         point_context = {}
+        show_point = self._show_graph_point()
         for index, (label, expression) in enumerate(equations):
             result = evaluate_advanced_surface(
                 expression,
@@ -1566,7 +1597,7 @@ class AdvancedEquationDialog(QDialog):
                 **surface_kwargs,
             )
             point_label = f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, z={result.point_z:.4g}"
-            if bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
+            if show_point and bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
                 self._draw_visible_surface_point(axes, result, filtered_z_values, point_label, color=color, offset_index=index)
             status_parts.append(f"{point_label}, {self._equation_range_text(index)}")
         if first_result is None:

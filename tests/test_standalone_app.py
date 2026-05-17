@@ -100,6 +100,17 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("qlineargradient", source)
         self.assertNotIn("border-bottom: 2px solid #71889C", source)
 
+    def test_slider_redraw_preserves_view_and_point_toggle_is_central(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn('QPushButton("Point")', source)
+        self.assertIn('"show_point": self._show_graph_point()', source)
+        self.assertIn("self.btn_show_point.setChecked(bool(payload.get(\"show_point\", True)))", source)
+        self.assertIn("self._schedule_redraw(preserve_view=True)", source)
+        self.assertIn("previous_view_range = self.plot_widget.viewRange() if preserve_view else None", source)
+        self.assertIn("self.plot_widget.setRange(xRange=previous_view_range[0], yRange=previous_view_range[1], padding=0)", source)
+        self.assertIn("show_point and bool(self._equation_range_mask", source)
+
 
 if __name__ == "__main__":
     unittest.main()
