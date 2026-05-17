@@ -553,7 +553,17 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('self.btn_open_advanced = self._make_header_file_button("Open", "OpenButton", self._open_advanced_state)', source)
         self.assertIn('self.btn_save_advanced = self._make_header_file_button("Save", "SaveButton", self._save_advanced_state)', source)
         self.assertIn('self.btn_save_advanced_as = self._make_header_file_button("Save As", "SaveAsButton", self._save_advanced_state_as)', source)
-        self.assertIn("button.setFixedSize(88, 40)", source)
+        self.assertIn("header_layout.setSpacing(4)", source)
+        self.assertIn("button.setFixedSize(80, 35)", source)
+        self.assertNotIn("button.setFixedSize(88, 40)", source)
+        for style_id, color in (
+            ("NewButton", "#2F6B5F"),
+            ("OpenButton", "#2E5D8A"),
+            ("SaveButton", "#4F6B2F"),
+            ("SaveAsButton", "#6B4C7D"),
+        ):
+            self.assertIn(f'QPushButton#HeaderWarmButton[buttonStyleId="{style_id}"]', source)
+            self.assertIn(f"background: {color};", source)
         header_file_block = source[source.index("self.btn_new_advanced = self._make_header_file_button"):source.index('for text, style_id, width in (')]
         expected_file_order = [
             "btn_new_advanced",
