@@ -578,8 +578,12 @@ class AdvancedEquationDialog(QDialog):
 
         self.plot_file_toolbar = QWidget()
         self.plot_file_toolbar.setObjectName("AdvancedPlotFileToolbar")
+        self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.plot_file_toolbar.setAutoFillBackground(False)
+        self.plot_file_toolbar.setStyleSheet("QWidget#AdvancedPlotFileToolbar { background: transparent; border: none; }")
         plot_file_buttons = QHBoxLayout(self.plot_file_toolbar)
-        plot_file_buttons.setContentsMargins(5, 4, 5, 4)
+        plot_file_buttons.setContentsMargins(0, 0, 0, 0)
         plot_file_buttons.setSpacing(5)
         plot_file_buttons.addWidget(self.btn_new_advanced)
         plot_file_buttons.addWidget(self.btn_open_advanced)
@@ -740,7 +744,9 @@ class AdvancedEquationDialog(QDialog):
             height = max(20, min(80, int(entry.get("height") or button.height() or 25)))
             button.setFixedSize(width, height)
             button.setStyleSheet(self._button_style_sheet(button, entry))
-            if bool(entry.get("effect_3d_enabled", False)):
+            if self._is_plot_file_button(button):
+                button.setGraphicsEffect(None)
+            elif bool(entry.get("effect_3d_enabled", False)):
                 shadow = QGraphicsDropShadowEffect(button)
                 shadow.setBlurRadius(10)
                 shadow.setOffset(0, 2)
@@ -748,6 +754,10 @@ class AdvancedEquationDialog(QDialog):
                 button.setGraphicsEffect(shadow)
             else:
                 button.setGraphicsEffect(None)
+
+    def _is_plot_file_button(self, button: QPushButton) -> bool:
+        toolbar = getattr(self, "plot_file_toolbar", None)
+        return toolbar is not None and button.parentWidget() is toolbar
 
     def _build_graph_mode_toolbar(self) -> QHBoxLayout:
         toolbar = QHBoxLayout()
