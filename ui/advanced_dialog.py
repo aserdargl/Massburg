@@ -350,7 +350,7 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.equation_table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.equation_table.horizontalHeader().setMinimumSectionSize(12)
-        self.equation_table.setShowGrid(False)
+        self.equation_table.setShowGrid(True)
         for column in range(EQ_COL_EXPRESSION):
             self.equation_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
         self.equation_table.horizontalHeader().setSectionResizeMode(EQ_COL_EXPRESSION, QHeaderView.ResizeMode.Stretch)
@@ -466,6 +466,7 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.verticalHeader().hide()
         self.variable_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.variable_table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
+        self.variable_table.setShowGrid(True)
         self.variable_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         self.variable_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
         self.variable_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
@@ -1133,10 +1134,10 @@ class AdvancedEquationDialog(QDialog):
                 border-radius: 5px;
             }
             QTableWidget#AdvancedVariableTable {
-                border: 1px solid #D7E3EE;
+                border: 1px solid #000000;
                 border-radius: 5px;
                 background: #FFFFFF;
-                gridline-color: #E2E8F0;
+                gridline-color: #000000;
                 color: #111827;
                 font-size: 10pt;
                 padding: 0;
@@ -1146,10 +1147,10 @@ class AdvancedEquationDialog(QDialog):
                 margin: 0;
             }
             QTableWidget#AdvancedEquationTable {
-                border: 1px solid #D7E3EE;
+                border: 1px solid #000000;
                 border-radius: 5px;
                 background: #FFFFFF;
-                gridline-color: transparent;
+                gridline-color: #000000;
                 color: #111827;
                 font-size: 10pt;
                 padding: 0;
@@ -1157,7 +1158,8 @@ class AdvancedEquationDialog(QDialog):
             QTableWidget#AdvancedEquationTable::item {
                 padding: 0 4px;
                 margin: 0;
-                border-bottom: 1px solid #E2E8F0;
+                border-right: 1px solid #000000;
+                border-bottom: 1px solid #000000;
             }
             QTableWidget#AdvancedEquationTable::item:selected {
                 background: #F1F5F9;
@@ -1166,8 +1168,8 @@ class AdvancedEquationDialog(QDialog):
             QTableWidget#AdvancedEquationTable QHeaderView::section {
                 background: #F8FAFC;
                 border: 0;
-                border-right: 1px solid #D7E3EE;
-                border-bottom: 1px solid #D7E3EE;
+                border-right: 1px solid #000000;
+                border-bottom: 1px solid #000000;
                 padding: 0;
                 color: #334155;
                 font-size: 10pt;
@@ -1176,8 +1178,8 @@ class AdvancedEquationDialog(QDialog):
             QTableWidget#AdvancedVariableTable QHeaderView::section {
                 background: #EAF4FB;
                 border: 0;
-                border-right: 1px solid #D7E3EE;
-                border-bottom: 1px solid #D7E3EE;
+                border-right: 1px solid #000000;
+                border-bottom: 1px solid #000000;
                 padding: 0;
                 color: #334155;
                 font-size: 10pt;

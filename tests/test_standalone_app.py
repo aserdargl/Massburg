@@ -72,7 +72,8 @@ class StandaloneAppTest(unittest.TestCase):
 
         self.assertIn('setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "C", "V", "Name", "Equation"])', source)
         self.assertIn("SelectionBehavior.SelectItems", source)
-        self.assertIn("self.equation_table.setShowGrid(False)", source)
+        self.assertIn("self.equation_table.setShowGrid(True)", source)
+        self.assertIn("self.variable_table.setShowGrid(True)", source)
         self.assertIn("horizontalHeader().setMinimumSectionSize(12)", source)
         self.assertIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 14)", source)
         self.assertIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)", source)
@@ -82,7 +83,9 @@ class StandaloneAppTest(unittest.TestCase):
     def test_equation_table_uses_clean_swatch_only_row_color(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
-        self.assertIn("gridline-color: transparent", source)
+        self.assertIn("gridline-color: #000000", source)
+        self.assertIn("border-right: 1px solid #000000", source)
+        self.assertIn("border-bottom: 1px solid #000000", source)
         self.assertIn("QTableWidget#AdvancedEquationTable::item:selected", source)
         self.assertIn("painter.fillRect(option.rect, background)", source)
         self.assertIn("EQ_COLORED_COLUMNS = {", source)
