@@ -61,6 +61,11 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
         self.assertNotIn("image: url(", style)
         self.assertNotIn("spin-up-blue.svg", style)
+        widgets_source = (ROOT / "widgets.py").read_text(encoding="utf-8")
+        self.assertIn("class BlueSpinArrowStyle(QProxyStyle):", widgets_source)
+        self.assertIn("QStyle.PrimitiveElement.PE_IndicatorSpinUp", widgets_source)
+        self.assertIn('painter.setBrush(QColor("#2563EB"))', widgets_source)
+        self.assertIn("spinbox.setStyle(spinbox._blue_spin_arrow_style)", widgets_source)
 
     def test_equation_bound_columns_stay_tight(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
