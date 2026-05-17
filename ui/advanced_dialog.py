@@ -373,6 +373,7 @@ class AdvancedEquationDialog(QDialog):
         top_layout = QVBoxLayout(top)
         top_layout.setContentsMargins(5, 4, 5, 5)
         top_layout.setSpacing(4)
+        top_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         equation_row = QVBoxLayout()
         equation_row.setContentsMargins(0, 0, 0, 0)
@@ -397,8 +398,9 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setColumnWidth(EQ_COL_COLOR, 20)
         self.equation_table.setColumnWidth(EQ_COL_VISIBLE, 24)
         self.equation_table.setColumnWidth(EQ_COL_NAME, 55)
-        self.equation_table.setMinimumHeight(90)
-        self.equation_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.equation_table.setMinimumHeight(96)
+        self.equation_table.setMaximumHeight(150)
+        self.equation_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.equation_table.setItemDelegate(AdvancedEquationDelegate(self.equation_table))
         self.equation_table.itemChanged.connect(self._on_equation_item_changed)
         self.equation_table.itemClicked.connect(self._on_equation_item_clicked)
@@ -425,7 +427,6 @@ class AdvancedEquationDialog(QDialog):
         equation_buttons.addStretch(1)
         equation_row.addLayout(equation_buttons)
 
-        top_layout.addLayout(equation_row, 6)
         self._add_equation_row("F(x)", "sin(x)")
 
         self.variable_table = QTableWidget(0, 6)
@@ -448,9 +449,10 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setColumnWidth(4, 45)
         self.variable_table.setColumnWidth(5, 105)
         self.variable_table.setMinimumHeight(90)
-        self.variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.variable_table.setMaximumHeight(150)
+        self.variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.variable_table.itemChanged.connect(self._on_variable_name_changed)
-        top_layout.addWidget(self.variable_table, 5)
+        top_layout.addWidget(self.variable_table, 0)
 
         controls = QHBoxLayout()
         controls.setSpacing(5)
@@ -551,6 +553,7 @@ class AdvancedEquationDialog(QDialog):
         plot_camera_buttons.addWidget(self.graph_view_cluster)
         plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         plot_layout.addWidget(plot_area, 1)
+        plot_layout.addLayout(equation_row, 0)
 
         self.status = QLabel("")
         self.status.setObjectName("AdvancedStatus")
