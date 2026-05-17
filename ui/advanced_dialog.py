@@ -413,41 +413,96 @@ class STLSettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("STL Settings")
         self.setObjectName("STLSettingsDialog")
+        self.setFixedWidth(260)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(6)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
 
-        form = QFormLayout()
-        form.setContentsMargins(0, 0, 0, 0)
-        form.setSpacing(5)
-        self.thickness_spin = NoWheelDoubleSpinBox()
-        self.thickness_spin.setObjectName("WarmSpinBox")
+        form_panel = QFrame()
+        form_panel.setObjectName("STLSettingsPanel")
+        form_layout = QGridLayout(form_panel)
+        form_layout.setContentsMargins(8, 8, 8, 8)
+        form_layout.setHorizontalSpacing(8)
+        form_layout.setVerticalSpacing(7)
+
+        self.thickness_spin = CompactDoubleButtonStepper(0.0, 1.0e6, max(0.0, float(thickness)))
+        self.thickness_spin.setObjectName("STLCompactStepper")
         self.thickness_spin.setRange(0.0, 1.0e6)
         self.thickness_spin.setDecimals(4)
         self.thickness_spin.setSingleStep(0.1)
-        self.thickness_spin.setValue(max(0.0, float(thickness)))
-        self.thickness_spin.setFixedSize(80, 25)
-        self.thickness_spin.setStyleSheet(plotter_stepper_style_sheet("QDoubleSpinBox#WarmSpinBox"))
-        self.thickness_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
+        self.thickness_spin.setFixedSize(82, 25)
         self.watertight_check = QCheckBox("Close/cap mesh when possible")
+        self.watertight_check.setObjectName("STLWatertightCheck")
         self.watertight_check.setChecked(bool(watertight))
-        self.resolution_spin = NoWheelSpinBox()
-        self.resolution_spin.setObjectName("WarmSpinBox")
+        self.resolution_spin = CompactButtonStepper(20, 180, max(20, min(180, int(resolution))))
+        self.resolution_spin.setObjectName("STLCompactStepper")
         self.resolution_spin.setRange(20, 180)
-        self.resolution_spin.setValue(max(20, min(180, int(resolution))))
         self.resolution_spin.setFixedSize(70, 25)
-        self.resolution_spin.setStyleSheet(plotter_stepper_style_sheet("QSpinBox#WarmSpinBox"))
-        self.resolution_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
-        form.addRow("Thickness", self.thickness_spin)
-        form.addRow("Watertight", self.watertight_check)
-        form.addRow("Resolution", self.resolution_spin)
-        layout.addLayout(form)
+
+        for row, text in enumerate(("Thickness", "Resolution")):
+            label = QLabel(text)
+            label.setObjectName("STLSettingsLabel")
+            label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+            form_layout.addWidget(label, row, 0)
+        form_layout.addWidget(self.thickness_spin, 0, 1)
+        form_layout.addWidget(self.resolution_spin, 1, 1)
+        form_layout.addWidget(self.watertight_check, 2, 0, 1, 2)
+        form_layout.setColumnStretch(0, 1)
+        form_layout.setColumnStretch(1, 0)
+        layout.addWidget(form_panel)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.setObjectName("STLSettingsButtons")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        self.setStyleSheet(
+            """
+            QDialog#STLSettingsDialog {
+                background: #F4F6F3;
+            }
+            QFrame#STLSettingsPanel {
+                background: #FAFAF7;
+                border: 1px solid #B8C2BF;
+                border-radius: 7px;
+            }
+            QLabel#STLSettingsLabel {
+                color: #24312E;
+                font-size: 9pt;
+            }
+            QCheckBox#STLWatertightCheck {
+                color: #24312E;
+                font-size: 9pt;
+                spacing: 6px;
+                padding-top: 2px;
+            }
+            QCheckBox#STLWatertightCheck::indicator {
+                width: 14px;
+                height: 14px;
+                border: 1px solid #829792;
+                border-radius: 3px;
+                background: #EEF3F1;
+            }
+            QCheckBox#STLWatertightCheck::indicator:checked {
+                background: #7EA184;
+                border-color: #667E6B;
+            }
+            QDialogButtonBox#STLSettingsButtons QPushButton {
+                min-width: 70px;
+                min-height: 25px;
+                border: 1px solid #9FAEAA;
+                border-radius: 5px;
+                background: #EEF3F1;
+                color: #1F2A2E;
+                padding: 0 10px;
+            }
+            QDialogButtonBox#STLSettingsButtons QPushButton:hover {
+                background: #E2EAE7;
+                border-color: #6E8491;
+            }
+            """
+        )
 
     def values(self) -> tuple[float, bool, int]:
         return float(self.thickness_spin.value()), bool(self.watertight_check.isChecked()), int(self.resolution_spin.value())
