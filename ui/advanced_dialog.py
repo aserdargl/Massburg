@@ -630,12 +630,15 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.equation_table.customContextMenuRequested.connect(self._show_equation_context_menu)
         self._build_graph_view_cluster()
-        equation_table_row = QHBoxLayout()
-        equation_table_row.setContentsMargins(0, 0, 0, 0)
-        equation_table_row.setSpacing(5)
+        equation_table_panel = QFrame()
+        equation_table_panel.setObjectName("AdvancedEquationTablePanel")
+        equation_table_panel.setFrameShape(QFrame.Shape.StyledPanel)
+        equation_table_row = QHBoxLayout(equation_table_panel)
+        equation_table_row.setContentsMargins(5, 5, 5, 5)
+        equation_table_row.setSpacing(7)
         equation_table_row.addWidget(self.equation_table, 1)
         equation_table_row.addWidget(self.graph_view_cluster, 0, Qt.AlignmentFlag.AlignTop)
-        equation_row.addLayout(equation_table_row)
+        equation_row.addWidget(equation_table_panel)
         self.implicit_generate_cluster = self._build_implicit_generate_cluster()
 
         equation_buttons = QHBoxLayout()
@@ -666,9 +669,10 @@ class AdvancedEquationDialog(QDialog):
 
         variable_panel = QFrame()
         variable_panel.setObjectName("AdvancedVariablePanel")
+        variable_panel.setFrameShape(QFrame.Shape.StyledPanel)
         variable_layout = QVBoxLayout(variable_panel)
-        variable_layout.setContentsMargins(0, 0, 0, 0)
-        variable_layout.setSpacing(4)
+        variable_layout.setContentsMargins(5, 5, 5, 5)
+        variable_layout.setSpacing(5)
 
         self.variable_table = QTableWidget(0, 5)
         self.variable_table.setObjectName("AdvancedVariableTable")
@@ -721,8 +725,9 @@ class AdvancedEquationDialog(QDialog):
 
         examples_panel = QFrame()
         examples_panel.setObjectName("AdvancedExamplesPanel")
+        examples_panel.setFrameShape(QFrame.Shape.StyledPanel)
         examples_layout = QVBoxLayout(examples_panel)
-        examples_layout.setContentsMargins(0, 0, 0, 0)
+        examples_layout.setContentsMargins(5, 5, 5, 5)
         examples_layout.setSpacing(5)
 
         self.help_box = QTextEdit()
@@ -1392,6 +1397,13 @@ class AdvancedEquationDialog(QDialog):
                 background: #FFFFFF;
                 border: 1px solid #CBD5E1;
                 border-radius: 7px;
+            }
+            QFrame#AdvancedEquationTablePanel,
+            QFrame#AdvancedVariablePanel,
+            QFrame#AdvancedExamplesPanel {
+                background: rgba(255, 255, 255, 205);
+                border: 1px solid #CBD5E1;
+                border-radius: 6px;
             }
             QFrame#AdvancedEquationEditCluster,
             QFrame#AdvancedEquationAngleCluster,
