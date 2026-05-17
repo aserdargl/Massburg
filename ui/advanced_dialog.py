@@ -1262,11 +1262,21 @@ class AdvancedEquationDialog(QDialog):
         accent_opaque.setAlpha(255)
         row_background = QColor(accent)
         row_background.setAlpha(max(0, min(255, accent.alpha())))
+        plain_background = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")
+        colored_columns = {
+            EQ_COL_MIN_INCLUSIVE,
+            EQ_COL_MAX_INCLUSIVE,
+            EQ_COL_COLOR,
+            EQ_COL_VISIBLE,
+            EQ_COL_NAME,
+            EQ_COL_EXPRESSION,
+        }
         for column in range(self.equation_table.columnCount()):
             item = self.equation_table.item(row, column)
             if item is None:
                 continue
-            item.setBackground(QBrush(row_background))
+            background = row_background if column in colored_columns else plain_background
+            item.setBackground(QBrush(background))
             item.setForeground(QBrush(QColor("#111827")))
         color_item = self.equation_table.item(row, EQ_COL_COLOR)
         if color_item is not None:
