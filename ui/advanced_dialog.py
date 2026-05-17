@@ -86,6 +86,17 @@ EQUATION_TYPE_DEFINITIONS = (
     ("System/Intersection", "F=0, G=0"),
     ("Differential/ODE", "dy/dx=f(x,y)"),
 )
+EQUATION_TYPE_BUTTON_LABELS = {
+    "Explicit": "Explicit",
+    "Implicit": "Implicit",
+    "Parametric Curve": "Param Curve",
+    "Parametric Surface": "Param Surf",
+    "Polar/Cylindrical": "Polar/Cyl",
+    "Spherical": "Spherical",
+    "Inequality/Region": "Ineq/Region",
+    "System/Intersection": "System/Inter",
+    "Differential/ODE": "Diff/ODE",
+}
 EQ_COL_PRECISION = 0
 EQ_COL_MIN_INCLUSIVE = 1
 EQ_COL_MIN = 2
@@ -822,30 +833,20 @@ class AdvancedEquationDialog(QDialog):
         self.equation_type_group.setExclusive(True)
         self.equation_type_buttons = {}
         for index, (name, _schema) in enumerate(EQUATION_TYPE_DEFINITIONS):
-            button = QPushButton(name)
+            button = QPushButton(EQUATION_TYPE_BUTTON_LABELS.get(name, name))
             button.setObjectName("EquationTypeButton")
             style_name = "".join(ch for ch in name if ch.isalnum())
+            button.setProperty("equationTypeName", name)
             button.setProperty("buttonStyleId", f"EquationType_{index + 1}_{style_name}")
             button.setCheckable(True)
-            button_width = {
-                "Explicit": 96,
-                "Implicit": 96,
-                "Parametric Curve": 148,
-                "Parametric Surface": 158,
-                "Polar/Cylindrical": 152,
-                "Spherical": 108,
-                "Inequality/Region": 150,
-                "System/Intersection": 158,
-                "Differential/ODE": 146,
-            }.get(name, 110)
-            button.setFixedSize(button_width, 34)
+            button.setFixedSize(100, 34)
             button.setToolTip(name)
             self.equation_type_group.addButton(button)
             self.equation_type_buttons[name] = button
             button_row.addWidget(button)
         button_row.addStretch(1)
         self.equation_type_buttons["Explicit"].setChecked(True)
-        self.equation_type_group.buttonClicked.connect(lambda button: self._set_equation_type(str(button.text())))
+        self.equation_type_group.buttonClicked.connect(lambda button: self._set_equation_type(str(button.property("equationTypeName") or button.text())))
 
         button_scroll = QScrollArea()
         button_scroll.setObjectName("EquationTypeButtonScroll")
