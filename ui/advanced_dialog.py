@@ -342,7 +342,6 @@ class AdvancedEquationDialog(QDialog):
         layout.setSpacing(5)
 
         layout.addWidget(self._build_studio_header())
-        layout.addWidget(self._build_workspace_toolbar())
 
         self.equation_type_panel = self._build_equation_type_panel()
         layout.addWidget(self.equation_type_panel)
@@ -677,26 +676,6 @@ class AdvancedEquationDialog(QDialog):
             button.setFixedSize(width, 40)
             header_layout.addWidget(button)
         return header
-
-    def _build_workspace_toolbar(self) -> QFrame:
-        toolbar = QFrame()
-        toolbar.setObjectName("AdvancedWorkspaceToolbar")
-        toolbar_layout = QHBoxLayout(toolbar)
-        toolbar_layout.setContentsMargins(8, 7, 8, 7)
-        toolbar_layout.setSpacing(8)
-        for index, name in enumerate(
-            ("Equation", "Explicit", "Implicit", "Parametric", "Polar", "Regions")
-        ):
-            button = QPushButton(name)
-            button.setObjectName("WorkspaceModeButton")
-            button.setProperty("buttonStyleId", f"WorkspaceMode_{index + 1}_{name}")
-            button.setCheckable(True)
-            button.setFixedSize(98, 34)
-            if index == 0:
-                button.setChecked(True)
-            toolbar_layout.addWidget(button)
-        toolbar_layout.addStretch(1)
-        return toolbar
 
     def eventFilter(self, watched, event):
         if self._handle_graph_arrow_key_event(watched, event):
@@ -1235,31 +1214,10 @@ class AdvancedEquationDialog(QDialog):
             QPushButton#HeaderWarmButton:hover {
                 background: #3B6593;
             }
-            QFrame#AdvancedWorkspaceToolbar,
             QFrame#AdvancedEquationTypePanel {
                 background: #FFFDF4;
                 border: 1px solid #D8BC67;
                 border-radius: 7px;
-            }
-            QPushButton#WorkspaceModeButton {
-                min-height: 34px;
-                max-height: 34px;
-                border: 1px solid #A8B6C8;
-                border-radius: 5px;
-                padding: 0;
-                background: #F3F7FC;
-                color: #111827;
-                font-size: 9pt;
-            }
-            QPushButton#WorkspaceModeButton:hover {
-                background: #EAF4FF;
-                border-color: #7EA6D9;
-            }
-            QPushButton#WorkspaceModeButton:checked {
-                background: #2F557F;
-                border-color: #2F557F;
-                color: #FFFFFF;
-                font-weight: 600;
             }
             QScrollArea#AdvancedLeftScroll {
                 background: transparent;
