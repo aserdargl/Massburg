@@ -146,6 +146,25 @@ class StandaloneAppTest(unittest.TestCase):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
         service = (ROOT / "advanced_math_service.py").read_text(encoding="utf-8")
 
+        for equation_type in (
+            "Explicit",
+            "Implicit",
+            "Parametric Curve",
+            "Parametric Surface",
+            "Polar/Cylindrical",
+            "Spherical",
+            "Inequality/Region",
+            "System/Intersection",
+            "Differential/ODE",
+        ):
+            self.assertIn(equation_type, source)
+        self.assertIn("EQUATION_TYPE_DEFINITIONS = (", source)
+        self.assertIn("self.equation_type_panel = self._build_equation_type_panel()", source)
+        self.assertIn("button_grid.addWidget(button, index // 3, index % 3)", source)
+        self.assertIn("self.equation_type_stack = QStackedWidget()", source)
+        self.assertIn("def _equation_type(self) -> str:", source)
+        self.assertIn('"equation_type": self._equation_type()', source)
+        self.assertIn('equation_type = str(payload.get("equation_type")', source)
         self.assertIn('IMPLICIT_RESOLUTION_PRESETS = {"Low": 32, "Med": 48, "High": 64}', source)
         self.assertIn('self.btn_mode_implicit = self._make_graph_toolbar_button("Implicit"', source)
         self.assertIn("self.implicit_expression_edit = QLineEdit", source)

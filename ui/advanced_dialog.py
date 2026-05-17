@@ -73,6 +73,17 @@ ADVANCED_COLOR_ALPHA = 128
 ADVANCED_STATE_VERSION = 1
 SURFACE_SAMPLE_COUNT = 70
 IMPLICIT_RESOLUTION_PRESETS = {"Low": 32, "Med": 48, "High": 64}
+EQUATION_TYPE_DEFINITIONS = (
+    ("Explicit", "y=f(x), z=f(x,y)"),
+    ("Implicit", "F(x,y,z)=iso"),
+    ("Parametric Curve", "x=f(t), y=g(t), z=h(t)"),
+    ("Parametric Surface", "x=f(u,v), y=g(u,v), z=h(u,v)"),
+    ("Polar/Cylindrical", "r=f(theta), r=f(theta,z)"),
+    ("Spherical", "r=f(theta,phi)"),
+    ("Inequality/Region", "F(x,y,z)<0"),
+    ("System/Intersection", "F=0, G=0"),
+    ("Differential/ODE", "dy/dx=f(x,y)"),
+)
 EQ_COL_PRECISION = 0
 EQ_COL_MIN_INCLUSIVE = 1
 EQ_COL_MIN = 2
@@ -336,6 +347,9 @@ class AdvancedEquationDialog(QDialog):
         top_layout = QVBoxLayout(top)
         top_layout.setContentsMargins(5, 4, 5, 5)
         top_layout.setSpacing(4)
+
+        self.equation_type_panel = self._build_equation_type_panel()
+        top_layout.addWidget(self.equation_type_panel)
 
         equation_row = QVBoxLayout()
         equation_row.setContentsMargins(0, 0, 0, 0)
@@ -761,6 +775,56 @@ class AdvancedEquationDialog(QDialog):
         toolbar = getattr(self, "plot_file_toolbar", None)
         return toolbar is not None and button.parentWidget() is toolbar
 
+    def _build_equation_type_panel(self) -> QFrame:
+        panel = QFrame()
+        panel.setObjectName("AdvancedEquationTypePanel")
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(5, 4, 5, 5)
+        panel_layout.setSpacing(4)
+
+        button_grid = QGridLayout()
+        button_grid.setContentsMargins(0, 0, 0, 0)
+        button_grid.setHorizontalSpacing(4)
+        button_grid.setVerticalSpacing(4)
+        self.equation_type_group = QButtonGroup(self)
+        self.equation_type_group.setExclusive(True)
+        self.equation_type_buttons = {}
+        for index, (name, _schema) in enumerate(EQUATION_TYPE_DEFINITIONS):
+            button = QPushButton(name)
+            button.setObjectName("EquationTypeButton")
+            style_name = "".join(ch for ch in name if ch.isalnum())
+            button.setProperty("buttonStyleId", f"EquationType_{index + 1}_{style_name}")
+            button.setCheckable(True)
+            button.setFixedSize(170, 25)
+            button.setToolTip(name)
+            self.equation_type_group.addButton(button)
+            self.equation_type_buttons[name] = button
+            button_grid.addWidget(button, index // 3, index % 3)
+        self.equation_type_buttons["Explicit"].setChecked(True)
+        self.equation_type_group.buttonClicked.connect(lambda button: self._set_equation_type(str(button.text())))
+        panel_layout.addLayout(button_grid)
+
+        self.equation_type_stack = QStackedWidget()
+        self.equation_type_stack.setObjectName("AdvancedEquationTypeStack")
+        self.equation_type_pages = {}
+        for name, schema in EQUATION_TYPE_DEFINITIONS:
+            page = QFrame()
+            page.setObjectName("AdvancedEquationTypePage")
+            page_layout = QHBoxLayout(page)
+            page_layout.setContentsMargins(5, 3, 5, 3)
+            page_layout.setSpacing(6)
+            name_label = QLabel(name)
+            name_label.setObjectName("AdvancedEquationTypeName")
+            schema_label = QLabel(schema)
+            schema_label.setObjectName("AdvancedEquationTypeSchema")
+            page_layout.addWidget(name_label)
+            page_layout.addWidget(schema_label, 1)
+            self.equation_type_stack.addWidget(page)
+            self.equation_type_pages[name] = page
+        self.equation_type_stack.setFixedHeight(31)
+        panel_layout.addWidget(self.equation_type_stack)
+        return panel
+
     def _build_graph_mode_toolbar(self) -> QHBoxLayout:
         toolbar = QHBoxLayout()
         toolbar.setContentsMargins(5, 3, 5, 0)
@@ -937,10 +1001,36 @@ class AdvancedEquationDialog(QDialog):
             return "Implicit"
         return "3D" if self.btn_mode_3d.isChecked() else "2D"
 
+    def _equation_type(self) -> str:
+        for name, button in getattr(self, "equation_type_buttons", {}).items():
+            if button.isChecked():
+                return name
+        return "Explicit"
+
+    def _set_equation_type(self, name: str, *, schedule: bool = True):
+        if name not in getattr(self, "equation_type_buttons", {}):
+            name = "Explicit"
+        button = self.equation_type_buttons[name]
+        button.setChecked(True)
+        page = self.equation_type_pages.get(name)
+        if page is not None:
+            self.equation_type_stack.setCurrentWidget(page)
+        if name == "Implicit":
+            self.btn_mode_implicit.setChecked(True)
+        elif name == "Explicit" and self.btn_mode_implicit.isChecked():
+            self.btn_mode_2d.setChecked(True)
+        self._sync_graph_toolbar_state()
+        if schedule:
+            self._schedule_redraw()
+
     def _on_pyvista_engine_clicked(self, checked: bool):
         self._schedule_redraw()
 
     def _set_plot_mode(self):
+        if self._plot_mode() == "Implicit":
+            self._set_equation_type("Implicit", schedule=False)
+        elif self._equation_type() == "Implicit":
+            self._set_equation_type("Explicit", schedule=False)
         self._sync_graph_toolbar_state()
         self._schedule_redraw()
 
@@ -1057,6 +1147,44 @@ class AdvancedEquationDialog(QDialog):
                 background: #F8FAFC;
                 border: 1px solid #B7D4E8;
                 border-radius: 5px;
+            }
+            QFrame#AdvancedEquationTypePanel {
+                background: #FFFFFF;
+                border: 1px solid #B7D4E8;
+                border-radius: 5px;
+            }
+            QPushButton#EquationTypeButton {
+                min-height: 25px;
+                max-height: 25px;
+                border: 1px solid #A8B6C8;
+                border-radius: 5px;
+                padding: 0;
+                background: #F3F7FC;
+                color: #111827;
+                font-size: 8pt;
+            }
+            QPushButton#EquationTypeButton:hover {
+                background: #EAF4FF;
+                border-color: #7EA6D9;
+            }
+            QPushButton#EquationTypeButton:checked {
+                background: #DCFCE7;
+                border-color: #16A34A;
+                color: #166534;
+            }
+            QStackedWidget#AdvancedEquationTypeStack,
+            QFrame#AdvancedEquationTypePage {
+                background: transparent;
+                border: none;
+            }
+            QLabel#AdvancedEquationTypeName {
+                color: #0F172A;
+                font-size: 9pt;
+                font-weight: 600;
+            }
+            QLabel#AdvancedEquationTypeSchema {
+                color: #475569;
+                font-size: 9pt;
             }
             QLabel#AdvancedLabel,
             QLabel#AdvancedStatus {
@@ -1591,6 +1719,7 @@ class AdvancedEquationDialog(QDialog):
             "equations": equations,
             "variables": variables,
             "angle_unit": self._angle_unit(),
+            "equation_type": self._equation_type(),
             "plot_mode": self._plot_mode(),
             "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
             "show_point": self._show_graph_point(),
@@ -1663,6 +1792,7 @@ class AdvancedEquationDialog(QDialog):
                 "equations": [{"label": "F(x)", "expression": "sin(x)"}],
                 "variables": [{"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 0}],
                 "angle_unit": "radian",
+                "equation_type": "Explicit",
                 "plot_mode": "2D",
                 "plot_engine": "matplot",
                 "show_point": True,
@@ -1757,6 +1887,8 @@ class AdvancedEquationDialog(QDialog):
         self.btn_mode_implicit.setChecked(plot_mode == "Implicit")
         self.btn_mode_3d.setChecked(plot_mode == "3D")
         self.btn_mode_2d.setChecked(not self.btn_mode_3d.isChecked() and not self.btn_mode_implicit.isChecked())
+        equation_type = str(payload.get("equation_type") or ("Implicit" if plot_mode == "Implicit" else "Explicit"))
+        self._set_equation_type(equation_type, schedule=False)
         use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))
         self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
         self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
