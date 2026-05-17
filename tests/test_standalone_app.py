@@ -48,14 +48,22 @@ class StandaloneAppTest(unittest.TestCase):
         ):
             self.assertTrue((ROOT / relative).exists(), relative)
 
-    def test_default_precision_values_are_zero(self):
+    def test_global_precision_replaces_variable_precision_column(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
         default_tabs = source[source.index("ADVANCED_EXAMPLE_DEFAULTS = {"):source.index("EQ_COL_PRECISION = 0")]
-        self.assertIn('"precision": 0', default_tabs)
-        self.assertNotIn('"precision": 2', default_tabs)
-        self.assertIn("precision = CompactButtonStepper(0, 12, 0)", source)
-        self.assertIn('variable.get("precision", 0)', source)
+        self.assertNotIn('"precision"', default_tabs)
+        self.assertIn("self.global_precision_stepper = CompactButtonStepper(0, 12, 0)", source)
+        self.assertIn("layout.insertWidget(0, precision_label)", source)
+        self.assertIn("layout.insertWidget(1, self.global_precision_stepper)", source)
+        self.assertIn('"precision": self._global_precision()', source)
+        self.assertIn('payload.get("precision", 0)', source)
+        self.assertIn("def _on_global_precision_changed(self, value: int):", source)
+        self.assertIn("spin.setDecimals(decimals)", source)
+        self.assertNotIn('variable.get("precision", 0)', source)
+        self.assertNotIn("def _precision_at", source)
+        self.assertNotIn("def _on_precision_changed", source)
+        self.assertNotIn("AdvancedPrecision", source)
         self.assertIn('equation.get("range_precision", 0)', source)
 
     def test_implicit_default_uses_mathematical_function_label(self):
@@ -112,6 +120,9 @@ class StandaloneAppTest(unittest.TestCase):
 
         self.assertIn('setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])', source)
         self.assertIn("self.equation_table = QTableWidget(0, 8)", source)
+        self.assertIn("self.variable_table = QTableWidget(0, 5)", source)
+        self.assertIn('self.variable_table.setHorizontalHeaderLabels(["Variable", "Min", "Max", "Value", "Slider"])', source)
+        self.assertNotIn('"Variable", "Min", "Max", "Value", "Prec", "Slider"', source)
         self.assertNotIn('"C", "V"', source)
         self.assertNotIn('"V", "Name"', source)
         self.assertIn("SelectionBehavior.SelectItems", source)

@@ -103,17 +103,17 @@ ADVANCED_EXAMPLE_DEFAULTS = {
     "Explicit": {
         "equations": [{"label": "F(x,y)", "expression": "sin(x)*cos(y)", "range_min": -1.0, "range_max": 1.0}],
         "variables": [
-            {"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 0},
-            {"name": "y", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 0},
+            {"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0},
+            {"name": "y", "minimum": -10.0, "maximum": 10.0, "current": 0.0},
         ],
         "plot_mode": "3D",
     },
     "Implicit": {
         "equations": [{"label": "F(x,y,z)", "expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", "range_min": -10.0, "range_max": 10.0}],
         "variables": [
-            {"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
-            {"name": "y", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
-            {"name": "z", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
+            {"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0},
+            {"name": "y", "minimum": -6.28, "maximum": 6.28, "current": 0.0},
+            {"name": "z", "minimum": -6.28, "maximum": 6.28, "current": 0.0},
         ],
         "plot_mode": "Implicit",
         "implicit": {"iso": 0.0, "thickness": 0.0, "resolution": IMPLICIT_RESOLUTION_PRESETS["Med"]},
@@ -124,35 +124,35 @@ ADVANCED_EXAMPLE_DEFAULTS = {
             {"label": "y(t)", "expression": "sin(t)", "range_min": -1.0, "range_max": 1.0},
             {"label": "z(t)", "expression": "t/6.28", "range_min": -1.0, "range_max": 1.0},
         ],
-        "variables": [{"name": "t", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0}],
+        "variables": [{"name": "t", "minimum": -6.28, "maximum": 6.28, "current": 0.0}],
         "plot_mode": "2D",
     },
     "Parametric Surface": {
         "equations": [{"label": "z(u,v)", "expression": "sin(u)*cos(v)", "range_min": -1.0, "range_max": 1.0}],
         "variables": [
-            {"name": "u", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
-            {"name": "v", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
+            {"name": "u", "minimum": -6.28, "maximum": 6.28, "current": 0.0},
+            {"name": "v", "minimum": -6.28, "maximum": 6.28, "current": 0.0},
         ],
         "plot_mode": "3D",
     },
     "Polar/Cylindrical": {
         "equations": [{"label": "r(theta)", "expression": "1+0.35*cos(6*theta)", "range_min": 0.0, "range_max": 1.5}],
-        "variables": [{"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 0.0, "precision": 0}],
+        "variables": [{"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 0.0}],
         "plot_mode": "2D",
     },
     "Spherical": {
         "equations": [{"label": "r(theta,phi)", "expression": "1+0.25*sin(3*theta)*cos(2*phi)", "range_min": 0.0, "range_max": 1.5}],
         "variables": [
-            {"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 1.57, "precision": 0},
-            {"name": "phi", "minimum": 0.0, "maximum": 3.14, "current": 1.57, "precision": 0},
+            {"name": "theta", "minimum": 0.0, "maximum": 6.28, "current": 1.57},
+            {"name": "phi", "minimum": 0.0, "maximum": 3.14, "current": 1.57},
         ],
         "plot_mode": "3D",
     },
     "Inequality/Region": {
         "equations": [{"label": "Region(x,y)", "expression": "where(x*x+y*y<25, 1, 0)", "range_min": 0.5, "range_max": 1.5}],
         "variables": [
-            {"name": "x", "minimum": -8.0, "maximum": 8.0, "current": 0.0, "precision": 0},
-            {"name": "y", "minimum": -8.0, "maximum": 8.0, "current": 0.0, "precision": 0},
+            {"name": "x", "minimum": -8.0, "maximum": 8.0, "current": 0.0},
+            {"name": "y", "minimum": -8.0, "maximum": 8.0, "current": 0.0},
         ],
         "plot_mode": "3D",
     },
@@ -161,12 +161,12 @@ ADVANCED_EXAMPLE_DEFAULTS = {
             {"label": "F(x)", "expression": "sin(x)", "range_min": -1.0, "range_max": 1.0},
             {"label": "G(x)", "expression": "0.25*x", "range_min": -1.0, "range_max": 1.0},
         ],
-        "variables": [{"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0}],
+        "variables": [{"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0}],
         "plot_mode": "2D",
     },
     "Differential/ODE": {
         "equations": [{"label": "y(x)", "expression": "exp(-0.2*x)*sin(x)", "range_min": -1.0, "range_max": 1.0}],
-        "variables": [{"name": "x", "minimum": 0.0, "maximum": 12.0, "current": 2.0, "precision": 0}],
+        "variables": [{"name": "x", "minimum": 0.0, "maximum": 12.0, "current": 2.0}],
         "plot_mode": "2D",
     },
 }
@@ -670,9 +670,9 @@ class AdvancedEquationDialog(QDialog):
         variable_layout.setContentsMargins(0, 0, 0, 0)
         variable_layout.setSpacing(4)
 
-        self.variable_table = QTableWidget(0, 6)
+        self.variable_table = QTableWidget(0, 5)
         self.variable_table.setObjectName("AdvancedVariableTable")
-        self.variable_table.setHorizontalHeaderLabels(["Variable", "Min", "Max", "Value", "Prec", "Slider"])
+        self.variable_table.setHorizontalHeaderLabels(["Variable", "Min", "Max", "Value", "Slider"])
         self.variable_table.verticalHeader().hide()
         self.variable_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.variable_table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
@@ -684,8 +684,7 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setColumnWidth(1, 55)
         self.variable_table.setColumnWidth(2, 55)
         self.variable_table.setColumnWidth(3, 55)
-        self.variable_table.setColumnWidth(4, 45)
-        self.variable_table.setColumnWidth(5, 105)
+        self.variable_table.setColumnWidth(4, 105)
         self.variable_table.setMinimumHeight(90)
         self.variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.variable_table.itemChanged.connect(self._on_variable_name_changed)
@@ -1151,12 +1150,20 @@ class AdvancedEquationDialog(QDialog):
         layout = QHBoxLayout(cluster)
         layout.setContentsMargins(4, 3, 4, 3)
         layout.setSpacing(4)
+        precision_label = QLabel("Prec")
+        precision_label.setObjectName("AdvancedLabel")
+        precision_label.setToolTip("Global decimal precision for numeric steppers. 0 shows integers, 1 shows one decimal.")
+        self.global_precision_stepper = CompactButtonStepper(0, 12, 0)
+        self.global_precision_stepper.setObjectName("AdvancedGlobalPrecision")
+        self.global_precision_stepper.setFixedSize(45, 25)
+        self.global_precision_stepper.setToolTip("Global decimal precision for numeric steppers")
+        self.global_precision_stepper.valueChanged.connect(self._on_global_precision_changed)
         iso_label = QLabel("Iso")
         iso_label.setObjectName("AdvancedLabel")
         iso_label.setToolTip("Iso is the target value in F(x,y,z)=Iso. At Iso=0, the zero level surface is drawn.")
         self.implicit_iso_spin = CompactDoubleButtonStepper(-1.0e6, 1.0e6, 0.0)
         self.implicit_iso_spin.setObjectName("AdvancedImplicitSpin")
-        self.implicit_iso_spin.setDecimals(6)
+        self.implicit_iso_spin.setDecimals(0)
         self.implicit_iso_spin.setSingleStep(0.1)
         self.implicit_iso_spin.setFixedSize(58, 25)
         self.implicit_iso_spin.setToolTip("Iso is the target value in F(x,y,z)=Iso. Changing it moves the level surface inside the same equation field.")
@@ -1167,7 +1174,7 @@ class AdvancedEquationDialog(QDialog):
         thickness_label.setToolTip("Thickness draws two nearby iso surfaces around Iso: Iso - Thick/2 and Iso + Thick/2. It approximates a shell band, not transparency.")
         self.implicit_thickness_spin = CompactDoubleButtonStepper(0.0, 1.0e6, 0.0)
         self.implicit_thickness_spin.setObjectName("AdvancedImplicitSpin")
-        self.implicit_thickness_spin.setDecimals(6)
+        self.implicit_thickness_spin.setDecimals(0)
         self.implicit_thickness_spin.setSingleStep(0.1)
         self.implicit_thickness_spin.setFixedSize(58, 25)
         self.implicit_thickness_spin.setToolTip("Thickness draws two nearby iso surfaces around Iso. Use 0 for a single mathematical iso surface.")
@@ -1185,10 +1192,12 @@ class AdvancedEquationDialog(QDialog):
         self.implicit_resolution_buttons["Med"].setChecked(True)
         self.implicit_resolution_group.buttonClicked.connect(lambda _button: self._schedule_redraw())
 
-        layout.insertWidget(0, iso_label)
-        layout.insertWidget(1, self.implicit_iso_spin)
-        layout.insertWidget(2, thickness_label)
-        layout.insertWidget(3, self.implicit_thickness_spin)
+        layout.insertWidget(0, precision_label)
+        layout.insertWidget(1, self.global_precision_stepper)
+        layout.insertWidget(2, iso_label)
+        layout.insertWidget(3, self.implicit_iso_spin)
+        layout.insertWidget(4, thickness_label)
+        layout.insertWidget(5, self.implicit_thickness_spin)
         cluster.setVisible(False)
         return cluster
 
@@ -1445,32 +1454,6 @@ class AdvancedEquationDialog(QDialog):
                 color: #334155;
                 font-size: 10pt;
             }
-            QDoubleSpinBox#AdvancedSpin,
-            QSpinBox#AdvancedPrecision {
-                min-height: 25px;
-                max-height: 25px;
-                border: 1px solid #A8B6C8;
-                border-radius: 5px;
-                background: #F3F7FC;
-                padding: 0;
-                margin: 0;
-                color: #111827;
-                font-size: 11px;
-            }
-            QDoubleSpinBox#AdvancedSpin::up-button,
-            QDoubleSpinBox#AdvancedSpin::down-button,
-            QSpinBox#AdvancedPrecision::up-button,
-            QSpinBox#AdvancedPrecision::down-button {
-                width: 12px;
-                padding: 0;
-                margin: 0;
-            }
-            QDoubleSpinBox#AdvancedSpin QLineEdit,
-            QSpinBox#AdvancedPrecision QLineEdit {
-                padding: 0;
-                margin: 0;
-                border: none;
-            }
             QPushButton#GeometryPreviewObjectButton {
                 background: #F3F7FC;
                 border: 1px solid #A8B6C8;
@@ -1625,18 +1608,12 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setCellWidget(row, 1, self._make_spin(minimum, partial(self._on_range_changed, row)))
         self.variable_table.setCellWidget(row, 2, self._make_spin(maximum, partial(self._on_range_changed, row)))
         self.variable_table.setCellWidget(row, 3, self._make_spin(current, partial(self._on_current_changed, row)))
-        precision = CompactButtonStepper(0, 12, 0)
-        precision.setObjectName("AdvancedPrecision")
-        precision.setFixedSize(45, 25)
-        precision.setToolTip("Decimal precision for this variable")
-        precision.valueChanged.connect(partial(self._on_precision_changed, row))
-        self.variable_table.setCellWidget(row, 4, precision)
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setRange(0, SLIDER_STEPS)
         slider.setTracking(False)
         slider.sliderMoved.connect(partial(self._on_slider_moved, row))
         slider.valueChanged.connect(partial(self._on_slider_changed, row))
-        self.variable_table.setCellWidget(row, 5, slider)
+        self.variable_table.setCellWidget(row, 4, slider)
         self.variable_table.setRowHeight(row, ADVANCED_STEPPER_HEIGHT)
         self._sync_slider_from_current(row)
         self._schedule_redraw()
@@ -2001,8 +1978,14 @@ class AdvancedEquationDialog(QDialog):
         for column in (EQ_COL_MIN, EQ_COL_MAX):
             spin = self._equation_range_spin_at(row, column)
             if spin is not None:
-                spin.setDecimals(12)
                 spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
+        self._schedule_redraw()
+
+    def _on_global_precision_changed(self, value: int):
+        decimals = max(0, min(12, int(value)))
+        for spin in self._numeric_steppers():
+            spin.setDecimals(decimals)
+            spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
         self._schedule_redraw()
 
     def _on_equation_range_changed(self, row: int, _value: float):
@@ -2039,7 +2022,6 @@ class AdvancedEquationDialog(QDialog):
         variables = []
         for row in range(self.variable_table.rowCount()):
             name_item = self.variable_table.item(row, 0)
-            precision = self._precision_at(row)
             minimum, maximum, current = self._row_values(row)
             variables.append(
                 {
@@ -2047,7 +2029,6 @@ class AdvancedEquationDialog(QDialog):
                     "minimum": minimum,
                     "maximum": maximum,
                     "current": current,
-                    "precision": int(precision.value()) if precision is not None else 0,
                 }
             )
         return {
@@ -2059,6 +2040,7 @@ class AdvancedEquationDialog(QDialog):
             "plot_mode": self._plot_mode(),
             "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
             "show_point": self._show_graph_point(),
+            "precision": self._global_precision(),
             "implicit": {
                 "iso": float(self.implicit_iso_spin.value()),
                 "thickness": float(self.implicit_thickness_spin.value()),
@@ -2212,6 +2194,7 @@ class AdvancedEquationDialog(QDialog):
             "plot_mode": str(example.get("plot_mode") or "2D"),
             "plot_engine": str(example.get("plot_engine") or "matplot"),
             "show_point": bool(example.get("show_point", True)),
+            "precision": int(example.get("precision", 0) or 0),
             "implicit": implicit,
             "camera": dict(example.get("camera") or {"elev": 26.0, "azim": -55.0}),
         }
@@ -2253,7 +2236,7 @@ class AdvancedEquationDialog(QDialog):
             self._add_equation_row("F(x)", "sin(x)")
 
         self.variable_table.setRowCount(0)
-        for variable in variables or [{"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 0}]:
+        for variable in variables or [{"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0}]:
             if not isinstance(variable, dict):
                 continue
             try:
@@ -2264,9 +2247,6 @@ class AdvancedEquationDialog(QDialog):
                     float(variable.get("maximum", 10.0)),
                     float(variable.get("current", 0.0)),
                 )
-                precision = self._precision_at(row)
-                if precision is not None:
-                    precision.setValue(max(0, min(12, int(variable.get("precision", 0) or 0))))
             except (TypeError, ValueError):
                 continue
         if self.variable_table.rowCount() <= 0:
@@ -2290,6 +2270,10 @@ class AdvancedEquationDialog(QDialog):
         self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
         self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
         self.btn_show_point.setChecked(bool(payload.get("show_point", True)))
+        try:
+            self.global_precision_stepper.setValue(max(0, min(12, int(payload.get("precision", 0) or 0))))
+        except (TypeError, ValueError):
+            self.global_precision_stepper.setValue(0)
         implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}
         try:
             self.implicit_iso_spin.setValue(float(implicit.get("iso", 0.0)))
@@ -2313,8 +2297,7 @@ class AdvancedEquationDialog(QDialog):
     def _make_spin(self, value: float, callback) -> CompactDoubleButtonStepper:
         spin = CompactDoubleButtonStepper(-1.0e12, 1.0e12, float(value))
         spin.setObjectName("AdvancedSpin")
-        spin.setDecimals(12)
-        spin.setSingleStep(1.0)
+        self._apply_global_precision_to_spin(spin)
         spin.setFixedSize(55, 25)
         spin.setContentsMargins(0, 0, 0, 0)
         spin.valueChanged.connect(callback)
@@ -2323,13 +2306,46 @@ class AdvancedEquationDialog(QDialog):
     def _make_equation_range_spin(self, value: float, callback) -> CompactDoubleButtonStepper:
         spin = CompactDoubleButtonStepper(-1.0e12, 1.0e12, float(value))
         spin.setObjectName("AdvancedEquationRangeSpin")
-        spin.setDecimals(12)
-        spin.setSingleStep(1.0)
+        self._apply_global_precision_to_spin(spin)
         spin.setFixedSize(55, 25)
         spin.setContentsMargins(0, 0, 0, 0)
         spin.setToolTip("Function value drawing range")
         spin.valueChanged.connect(callback)
         return spin
+
+    def _global_precision(self) -> int:
+        stepper = getattr(self, "global_precision_stepper", None)
+        return max(0, min(12, int(stepper.value()))) if isinstance(stepper, CompactButtonStepper) else 0
+
+    def _apply_global_precision_to_spin(self, spin: CompactDoubleButtonStepper):
+        decimals = self._global_precision()
+        spin.setDecimals(decimals)
+        spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
+
+    def _numeric_steppers(self) -> list[CompactDoubleButtonStepper]:
+        steppers: list[CompactDoubleButtonStepper] = []
+        if hasattr(self, "variable_table"):
+            variable_rows = self.variable_table.rowCount()
+        else:
+            variable_rows = 0
+        for row in range(variable_rows):
+            for column in (1, 2, 3):
+                spin = self._spin_at(row, column)
+                if spin is not None:
+                    steppers.append(spin)
+        if hasattr(self, "equation_table"):
+            equation_rows = self.equation_table.rowCount()
+        else:
+            equation_rows = 0
+        for row in range(equation_rows):
+            for column in (EQ_COL_MIN, EQ_COL_MAX):
+                spin = self._equation_range_spin_at(row, column)
+                if spin is not None:
+                    steppers.append(spin)
+        for spin in (getattr(self, "implicit_iso_spin", None), getattr(self, "implicit_thickness_spin", None)):
+            if isinstance(spin, CompactDoubleButtonStepper):
+                steppers.append(spin)
+        return steppers
 
     @staticmethod
     def _advanced_stepper_style_sheet(selector: str) -> str:
@@ -2343,12 +2359,8 @@ class AdvancedEquationDialog(QDialog):
         widget = self.variable_table.cellWidget(row, column)
         return widget if isinstance(widget, CompactDoubleButtonStepper) else None
 
-    def _precision_at(self, row: int) -> CompactButtonStepper | None:
-        widget = self.variable_table.cellWidget(row, 4)
-        return widget if isinstance(widget, CompactButtonStepper) else None
-
     def _slider_at(self, row: int) -> QSlider | None:
-        widget = self.variable_table.cellWidget(row, 5)
+        widget = self.variable_table.cellWidget(row, 4)
         return widget if isinstance(widget, QSlider) else None
 
     def _row_values(self, row: int) -> tuple[float, float, float]:
@@ -2375,15 +2387,6 @@ class AdvancedEquationDialog(QDialog):
         if self._syncing_controls:
             return
         self._sync_slider_from_current(row)
-        self._schedule_redraw()
-
-    def _on_precision_changed(self, row: int, value: int):
-        decimals = max(0, min(12, int(value)))
-        for column in (1, 2, 3):
-            spin = self._spin_at(row, column)
-            if spin is not None:
-                spin.setDecimals(12)
-                spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
         self._schedule_redraw()
 
     def _on_slider_changed(self, row: int, value: int):
