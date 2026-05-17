@@ -425,6 +425,7 @@ class AdvancedEquationDialog(QDialog):
         equation_buttons.addWidget(self.btn_add_equation)
         equation_buttons.addWidget(self.btn_remove_equation)
         equation_buttons.addStretch(1)
+        equation_buttons.addWidget(self.btn_generate_graph)
         equation_row.addLayout(equation_buttons)
 
         self._add_equation_row("F(x)", "sin(x)")
@@ -875,7 +876,6 @@ class AdvancedEquationDialog(QDialog):
         row.addWidget(self.btn_pyvista_engine)
         row.addWidget(self.btn_mode_2d)
         row.addWidget(self.btn_mode_3d)
-        row.addWidget(self.btn_generate_graph)
         row.addSpacing(10)
         row.addWidget(self.btn_show_point)
         row.addSpacing(10)
@@ -1076,13 +1076,11 @@ class AdvancedEquationDialog(QDialog):
 
     def _set_graph_camera_view(self, view_key: str):
         elevation, azimuth = self._graph_camera_angles(view_key)
-        current = self.plot_stack.currentWidget()
         self._matplot_view_elev = elevation
         self._matplot_view_azim = azimuth
-        if current is self.matplot_canvas or current is self.pyvista_widget:
-            self._redraw_plot()
-        elif self._plot_mode() in {"3D", "Implicit"}:
-            self._redraw_plot()
+        if self._equation_type() != "Implicit":
+            self.btn_mode_3d.setChecked(True)
+        self._redraw_plot()
 
     def _set_dialog_style(self):
         self.setStyleSheet(

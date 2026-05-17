@@ -287,9 +287,11 @@ class StandaloneAppTest(unittest.TestCase):
         expected_order = [
             "btn_add_equation",
             "btn_remove_equation",
+            "btn_generate_graph",
         ]
         positions = [button_block.index(name) for name in expected_order]
         self.assertEqual(positions, sorted(positions))
+        self.assertLess(button_block.index("equation_buttons.addStretch(1)"), button_block.index("equation_buttons.addWidget(self.btn_generate_graph)"))
         for graph_button in ("btn_matplot_engine", "btn_pyvista_engine", "btn_show_point", "btn_angle_degree", "btn_angle_radian", "btn_angle_gradian"):
             self.assertNotIn(f"equation_buttons.addWidget(self.{graph_button})", source)
         self.assertNotIn("controls.addLayout(self._build_graph_mode_toolbar())", source)
@@ -300,7 +302,6 @@ class StandaloneAppTest(unittest.TestCase):
             "btn_pyvista_engine",
             "btn_mode_2d",
             "btn_mode_3d",
-            "btn_generate_graph",
             "btn_show_point",
             "btn_angle_degree",
             "btn_angle_radian",
@@ -308,6 +309,7 @@ class StandaloneAppTest(unittest.TestCase):
         ]
         graph_positions = [top_settings_block.index(name) for name in expected_graph_order]
         self.assertEqual(graph_positions, sorted(graph_positions))
+        self.assertNotIn("row.addWidget(self.btn_generate_graph)", top_settings_block)
         for file_button in ("btn_open_advanced", "btn_new_advanced", "btn_save_advanced", "btn_save_advanced_as"):
             self.assertNotIn(f"equation_buttons.addWidget(self.{file_button})", source)
 
@@ -348,6 +350,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('("B", "bottom", "Bottom view")', graph_view_block)
         self.assertIn('("R", "right", "Right side view")', graph_view_block)
         self.assertIn('("L", "left", "Left side view")', graph_view_block)
+        self.assertIn('if self._equation_type() != "Implicit":\n            self.btn_mode_3d.setChecked(True)', source)
         self.assertNotIn('"TB"', graph_view_block)
         self.assertNotIn('"RL"', graph_view_block)
         self.assertNotIn("def _toggle_paired_graph_camera_view", source)
