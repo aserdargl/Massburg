@@ -467,11 +467,12 @@ class EquationExamplesDialog(QDialog):
 
 
 class EquationDomainDialog(QDialog):
-    def __init__(self, domain: dict | None, parent=None):
+    def __init__(self, domain: dict | None, precision: int = 0, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Equation Min-Max")
         self.setObjectName("EquationDomainDialog")
         self.setWindowFlag(Qt.WindowType.Tool, True)
+        self._precision = max(0, min(12, int(precision)))
         self._fields: dict[tuple[str, str], QLineEdit] = {}
 
         layout = QVBoxLayout(self)
@@ -491,7 +492,7 @@ class EquationDomainDialog(QDialog):
                 edit.setFixedWidth(72)
                 value = (domain or {}).get(axis, {}).get(side)
                 if value is not None:
-                    edit.setText(f"{float(value):.12g}")
+                    edit.setText(self._format_value(float(value)))
                 self._fields[(axis, side)] = edit
                 row.addWidget(edit)
             form.addRow(axis.upper(), row)
@@ -503,6 +504,11 @@ class EquationDomainDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+    def _format_value(self, value: float) -> str:
+        if self._precision <= 0:
+            return f"{float(value):.0f}"
+        return f"{float(value):.{self._precision}f}".rstrip("0").rstrip(".")
 
     def _clear_fields(self):
         for edit in self._fields.values():
@@ -1744,7 +1750,7 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _show_equation_domain_dialog(self, row: int):
-        dialog = EquationDomainDialog(self._equation_domain(row) or self._default_equation_domain(), self)
+        dialog = EquationDomainDialog(self._equation_domain(row) or self._default_equation_domain(), self._global_precision(), self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         self._set_equation_domain(row, dialog.selected_domain())
