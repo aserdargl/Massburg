@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QSlider,
     QSpinBox,
+    QSplitter,
     QStyle,
     QStyleOptionViewItem,
     QStyledItemDelegate,
@@ -346,14 +347,15 @@ class AdvancedEquationDialog(QDialog):
         self.equation_type_panel = self._build_equation_type_panel()
         layout.addWidget(self.equation_type_panel)
 
-        content_layout = QHBoxLayout()
-        content_layout.setContentsMargins(0, 0, 0, 0)
-        content_layout.setSpacing(5)
+        content_splitter = QSplitter(Qt.Orientation.Horizontal)
+        content_splitter.setObjectName("AdvancedContentSplitter")
+        content_splitter.setChildrenCollapsible(False)
+        content_splitter.setHandleWidth(7)
 
         top = QFrame()
         top.setObjectName("AdvancedPanel")
-        top.setFixedWidth(390)
-        top.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+        top.setMinimumWidth(360)
+        top.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         top_layout = QVBoxLayout(top)
         top_layout.setContentsMargins(5, 4, 5, 5)
         top_layout.setSpacing(4)
@@ -598,10 +600,14 @@ class AdvancedEquationDialog(QDialog):
         left_scroll.setWidgetResizable(True)
         left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         left_scroll.setWidget(top)
-        left_scroll.setFixedWidth(405)
-        content_layout.addWidget(left_scroll, 0)
-        content_layout.addWidget(plot_panel, 1)
-        layout.addLayout(content_layout, 1)
+        left_scroll.setMinimumWidth(370)
+        left_scroll.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+        content_splitter.addWidget(plot_panel)
+        content_splitter.addWidget(left_scroll)
+        content_splitter.setStretchFactor(0, 1)
+        content_splitter.setStretchFactor(1, 0)
+        content_splitter.setSizes([900, 405])
+        layout.addWidget(content_splitter, 1)
 
         self._redraw_timer = QTimer(self)
         self._redraw_timer.setSingleShot(True)
@@ -1202,6 +1208,13 @@ class AdvancedEquationDialog(QDialog):
             }
             QScrollArea#AdvancedLeftScroll > QWidget > QWidget {
                 background: transparent;
+            }
+            QSplitter#AdvancedContentSplitter::handle {
+                background: #D8BC67;
+                border-radius: 3px;
+            }
+            QSplitter#AdvancedContentSplitter::handle:hover {
+                background: #B89C45;
             }
             QScrollArea#EquationTypeButtonScroll {
                 background: transparent;
