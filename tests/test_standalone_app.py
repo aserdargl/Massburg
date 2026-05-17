@@ -236,10 +236,10 @@ class StandaloneAppTest(unittest.TestCase):
             self.assertNotIn(f"equation_buttons.addWidget(self.{file_button})", source)
 
         self.assertIn('self.plot_file_toolbar.setObjectName("AdvancedPlotFileToolbar")', source)
-        self.assertIn("self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)", source)
-        self.assertIn("self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)", source)
+        self.assertIn("self.plot_file_toolbar = QFrame()", source)
+        self.assertNotIn("self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)", source)
+        self.assertIn("self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)", source)
         self.assertIn("self.plot_file_toolbar.setAutoFillBackground(False)", source)
-        self.assertIn('self.plot_file_toolbar.setStyleSheet("QWidget#AdvancedPlotFileToolbar { background: transparent; border: none; }")', source)
         plot_toolbar_block = source[source.index("plot_file_buttons.addWidget(self.btn_new_advanced)"):source.index("plot_area_layout.addWidget(self.plot_file_toolbar")]
         expected_file_order = [
             "btn_new_advanced",
@@ -250,8 +250,9 @@ class StandaloneAppTest(unittest.TestCase):
         file_positions = [plot_toolbar_block.index(name) for name in expected_file_order]
         self.assertEqual(file_positions, sorted(file_positions))
         self.assertIn("plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)", source)
-        self.assertIn("plot_file_buttons.setContentsMargins(0, 0, 0, 0)", source)
-        self.assertIn("QWidget#AdvancedPlotFileToolbar {\n                background: transparent;", source)
+        self.assertIn("plot_file_buttons.setContentsMargins(5, 4, 5, 4)", source)
+        self.assertIn("QWidget#AdvancedPlotFileToolbar {\n                background: rgba(255, 255, 255, 210);", source)
+        self.assertIn("QWidget#AdvancedPlotFileToolbar {\n                background: rgba(255, 255, 255, 210);\n                border: 1px solid #D7E3EE;", source)
         self.assertIn("QWidget#AdvancedPlotCameraToolbar {\n                background: rgba(255, 255, 255, 210);", source)
         self.assertIn("def _is_plot_file_button(self, button: QPushButton) -> bool:", source)
         self.assertIn("if self._is_plot_file_button(button):\n                button.setGraphicsEffect(None)", source)

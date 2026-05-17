@@ -579,14 +579,12 @@ class AdvancedEquationDialog(QDialog):
         self.plot_stack.addWidget(self.pyvista_widget)
         plot_area_layout.addWidget(self.plot_stack, 0, 0)
 
-        self.plot_file_toolbar = QWidget()
+        self.plot_file_toolbar = QFrame()
         self.plot_file_toolbar.setObjectName("AdvancedPlotFileToolbar")
-        self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.plot_file_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.plot_file_toolbar.setAutoFillBackground(False)
-        self.plot_file_toolbar.setStyleSheet("QWidget#AdvancedPlotFileToolbar { background: transparent; border: none; }")
         plot_file_buttons = QHBoxLayout(self.plot_file_toolbar)
-        plot_file_buttons.setContentsMargins(0, 0, 0, 0)
+        plot_file_buttons.setContentsMargins(5, 4, 5, 4)
         plot_file_buttons.setSpacing(5)
         plot_file_buttons.addWidget(self.btn_new_advanced)
         plot_file_buttons.addWidget(self.btn_open_advanced)
@@ -1117,8 +1115,9 @@ class AdvancedEquationDialog(QDialog):
                 border: none;
             }
             QWidget#AdvancedPlotFileToolbar {
-                background: transparent;
-                border: none;
+                background: rgba(255, 255, 255, 210);
+                border: 1px solid #D7E3EE;
+                border-radius: 5px;
             }
             QWidget#AdvancedPlotCameraToolbar {
                 background: rgba(255, 255, 255, 210);
