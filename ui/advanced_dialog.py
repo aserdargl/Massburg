@@ -592,8 +592,9 @@ class AdvancedEquationDialog(QDialog):
         plot_file_buttons.addWidget(self.btn_save_advanced_as)
         plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
-        self.plot_camera_toolbar = QWidget()
+        self.plot_camera_toolbar = QFrame()
         self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")
+        self.plot_camera_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         plot_camera_buttons = QHBoxLayout(self.plot_camera_toolbar)
         plot_camera_buttons.setContentsMargins(5, 4, 5, 4)
         plot_camera_buttons.setSpacing(5)
@@ -1120,9 +1121,21 @@ class AdvancedEquationDialog(QDialog):
                 border-radius: 5px;
             }
             QWidget#AdvancedPlotCameraToolbar {
-                background: rgba(255, 255, 255, 210);
+                background: rgba(255, 255, 255, 96);
                 border: 1px solid #D7E3EE;
                 border-radius: 5px;
+            }
+            QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton {
+                background: rgba(255, 255, 255, 72);
+            }
+            QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton:hover {
+                background: rgba(234, 244, 255, 145);
+            }
+            QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton:pressed {
+                background: rgba(216, 228, 242, 165);
+            }
+            QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton:checked {
+                background: rgba(220, 252, 231, 155);
             }
             QTableWidget#AdvancedVariableTable {
                 border: 1px solid #000000;

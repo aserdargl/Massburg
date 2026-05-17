@@ -253,7 +253,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("plot_file_buttons.setContentsMargins(5, 4, 5, 4)", source)
         self.assertIn("QWidget#AdvancedPlotFileToolbar {\n                background: rgba(255, 255, 255, 210);", source)
         self.assertIn("QWidget#AdvancedPlotFileToolbar {\n                background: rgba(255, 255, 255, 210);\n                border: 1px solid #D7E3EE;", source)
-        self.assertIn("QWidget#AdvancedPlotCameraToolbar {\n                background: rgba(255, 255, 255, 210);", source)
+        self.assertIn("QWidget#AdvancedPlotCameraToolbar {\n                background: rgba(255, 255, 255, 96);", source)
+        self.assertIn("QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton {\n                background: rgba(255, 255, 255, 72);", source)
         self.assertIn("def _is_plot_file_button(self, button: QPushButton) -> bool:", source)
         self.assertIn("if self._is_plot_file_button(button):\n                button.setGraphicsEffect(None)", source)
         self.assertNotIn("plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)", source)
@@ -262,6 +263,8 @@ class StandaloneAppTest(unittest.TestCase):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
         self.assertIn('self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")', source)
+        self.assertIn("self.plot_camera_toolbar = QFrame()", source)
+        self.assertIn("self.plot_camera_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)", source)
         self.assertIn("plot_camera_buttons.addWidget(self.graph_view_cluster)", source)
         self.assertIn("plot_camera_buttons.addLayout(self._build_graph_detail_toolbar())", source)
         self.assertIn("plot_camera_buttons.addWidget(self.graph_arrow_cluster)", source)
