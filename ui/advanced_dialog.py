@@ -2787,9 +2787,27 @@ class AdvancedEquationDialog(QDialog):
             },
         }
 
+    def _advanced_setup_payload(self) -> dict:
+        active_name = self._equation_type()
+        states: dict[str, dict] = {}
+        for name in getattr(self, "equation_type_buttons", {}):
+            if name == active_name:
+                payload = self._advanced_state_payload()
+                payload["equation_type"] = name
+                payload["plot_mode"] = "Implicit" if name == "Implicit" else ("3D" if self.btn_mode_3d.isChecked() else "2D")
+            else:
+                payload = self._session_equation_states.get(name)
+                if payload is None:
+                    payload = self._advanced_example_payload(name)
+            states[name] = dict(payload)
+        setup = dict(states.get(active_name) or self._advanced_state_payload())
+        setup["equation_type"] = active_name
+        setup["equation_states"] = states
+        return setup
+
     def _write_advanced_state_to_path(self, path: Path):
         try:
-            path.write_text(json.dumps(self._advanced_state_payload(), ensure_ascii=False, indent=2), encoding="utf-8")
+            path.write_text(json.dumps(self._advanced_setup_payload(), ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception as exc:
             self.status.setText(f"Advanced save failed: {exc}")
             return False
@@ -2836,9 +2854,29 @@ class AdvancedEquationDialog(QDialog):
         if not isinstance(payload, dict):
             self.status.setText("Advanced open failed: invalid setup file.")
             return
-        self._apply_advanced_state_payload(payload)
+        self._apply_advanced_setup_payload(payload)
         self._schedule_redraw()
         self.status.setText(f"Advanced opened: {path.name}")
+
+    def _apply_advanced_setup_payload(self, payload: dict):
+        states = payload.get("equation_states") if isinstance(payload.get("equation_states"), dict) else {}
+        clean_states: dict[str, dict] = {}
+        for name in getattr(self, "equation_type_buttons", {}):
+            state = states.get(name)
+            if isinstance(state, dict):
+                clean_state = dict(state)
+                clean_state["equation_type"] = name
+                clean_states[name] = clean_state
+        self._session_equation_states = clean_states
+        active_name = str(payload.get("equation_type") or "Explicit")
+        if active_name not in getattr(self, "equation_type_buttons", {}):
+            active_name = "Explicit"
+        active_payload = clean_states.get(active_name)
+        if active_payload is None:
+            active_payload = dict(payload)
+            active_payload["equation_type"] = active_name
+        self._apply_advanced_state_payload(active_payload)
+        self._active_equation_type = active_name
 
     def _new_advanced_state(self):
         self._session_equation_states.clear()
