@@ -209,6 +209,7 @@ class ButtonSettingsDialog(QDialog):
         self.setObjectName("ButtonSettingsDialog")
         self._bg_color = str(entry.get("bg_color") or "#E5E7EB")
         self._text_color = str(entry.get("text_color") or "#111827")
+        self._border_color = str(entry.get("border_color") or "#9CA3AF")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -224,17 +225,24 @@ class ButtonSettingsDialog(QDialog):
         self.height_spin = QSpinBox()
         self.height_spin.setRange(20, 80)
         self.height_spin.setValue(int(entry.get("height") or button.height() or 25))
+        self.border_width_spin = QSpinBox()
+        self.border_width_spin.setRange(0, 8)
+        self.border_width_spin.setValue(int(entry.get("border_width", 1)))
         self.effect_3d = QCheckBox("3D effect")
         self.effect_3d.setChecked(bool(entry.get("effect_3d_enabled", False)))
         self.bg_button = QPushButton("Background")
         self.bg_button.clicked.connect(self._choose_bg_color)
         self.text_button = QPushButton("Text")
         self.text_button.clicked.connect(self._choose_text_color)
+        self.border_button = QPushButton("Border")
+        self.border_button.clicked.connect(self._choose_border_color)
         form.addRow("Name", self.text_edit)
         form.addRow("Width", self.width_spin)
         form.addRow("Height", self.height_spin)
         form.addRow("Color", self.bg_button)
         form.addRow("Text color", self.text_button)
+        form.addRow("Border color", self.border_button)
+        form.addRow("Border width", self.border_width_spin)
         form.addRow("", self.effect_3d)
         layout.addLayout(form)
 
@@ -245,7 +253,7 @@ class ButtonSettingsDialog(QDialog):
         self._refresh_color_buttons()
 
     def _refresh_color_buttons(self):
-        for button, color in ((self.bg_button, self._bg_color), (self.text_button, self._text_color)):
+        for button, color in ((self.bg_button, self._bg_color), (self.text_button, self._text_color), (self.border_button, self._border_color)):
             qcolor = QColor(color)
             if not qcolor.isValid():
                 qcolor = QColor("#E5E7EB")
@@ -264,6 +272,12 @@ class ButtonSettingsDialog(QDialog):
             self._text_color = color.name()
             self._refresh_color_buttons()
 
+    def _choose_border_color(self):
+        color = QColorDialog.getColor(QColor(self._border_color), self, "Button border color")
+        if color.isValid():
+            self._border_color = color.name()
+            self._refresh_color_buttons()
+
     def style_entry(self) -> dict:
         return {
             "text": self.text_edit.text(),
@@ -271,6 +285,8 @@ class ButtonSettingsDialog(QDialog):
             "height": int(self.height_spin.value()),
             "bg_color": self._bg_color,
             "text_color": self._text_color,
+            "border_color": self._border_color,
+            "border_width": int(self.border_width_spin.value()),
             "effect_3d_enabled": bool(self.effect_3d.isChecked()),
         }
 
@@ -650,14 +666,16 @@ class AdvancedEquationDialog(QDialog):
         selector = f"QPushButton#{object_name}" if object_name else "QPushButton"
         bg = str(entry.get("bg_color") or "#E5E7EB")
         text = str(entry.get("text_color") or "#111827")
+        border = str(entry.get("border_color") or "#9CA3AF")
+        border_width = max(0, min(8, int(entry.get("border_width", 1))))
         if bool(entry.get("effect_3d_enabled", False)):
             return f"""
                 {selector} {{
                     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:0.55 {bg}, stop:1 #C7D2DE);
                     border-top: 1px solid #FFFFFF;
                     border-left: 1px solid #D9E6F2;
-                    border-right: 1px solid #8EA5B8;
-                    border-bottom: 2px solid #71889C;
+                    border-right: {border_width}px solid {border};
+                    border-bottom: {max(1, border_width + 1)}px solid {border};
                     border-radius: 5px;
                     color: {text};
                     padding: 0;
@@ -671,7 +689,7 @@ class AdvancedEquationDialog(QDialog):
         return f"""
             {selector} {{
                 background: {bg};
-                border: 1px solid #9CA3AF;
+                border: {border_width}px solid {border};
                 border-radius: 5px;
                 color: {text};
                 padding: 0;
