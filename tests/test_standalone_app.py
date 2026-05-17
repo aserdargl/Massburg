@@ -120,12 +120,12 @@ class StandaloneAppTest(unittest.TestCase):
 
         style = plotter_stepper_style_sheet("QSpinBox, QDoubleSpinBox")
 
-        self.assertIn("background: #F3F7FC", style)
-        self.assertIn("border: 1px solid #A8B6C8", style)
+        self.assertIn("background: #EEF3F1", style)
+        self.assertIn("border: 1px solid #9FAEAA", style)
         self.assertIn("font-size: 11px", style)
         self.assertIn("padding: 0;", style)
         self.assertNotIn("padding: 0 14px 1px 1px", style)
-        self.assertIn("border-color: #2563EB", style)
+        self.assertIn("border-color: #6E8491", style)
         self.assertNotIn("QSpinBox::up-button, QDoubleSpinBox::up-button", style)
         self.assertNotIn("QSpinBox::down-button, QDoubleSpinBox::down-button", style)
         self.assertNotIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
@@ -135,7 +135,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("class CompactDoubleButtonStepper(CompactButtonStepper):", widgets_source)
         self.assertIn('self.setProperty("compactStepper", True)', widgets_source)
         self.assertIn('QWidget[compactStepper="true"]', widgets_source)
-        self.assertIn("border: 1px solid #7EA6D9", widgets_source)
+        self.assertIn("border: 1px solid #829792", widgets_source)
         self.assertNotIn("QWidget#CompactStepper {", widgets_source)
         self.assertIn("class _CompactStepperArrow(QLabel):", widgets_source)
         self.assertIn('self.setObjectName("CompactStepper")', widgets_source)
@@ -181,12 +181,12 @@ class StandaloneAppTest(unittest.TestCase):
     def test_equation_table_uses_clean_swatch_only_row_color(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
-        self.assertIn("gridline-color: #94A3B8", source)
-        self.assertIn("QTableWidget#AdvancedEquationTable {\n                border: 1px solid #475569;", source)
-        self.assertIn("QTableWidget#AdvancedVariableTable,\n            QTableWidget#AdvancedEquationVariableTable {\n                border: 1px solid #475569;", source)
-        self.assertIn("border-right: 1px solid #94A3B8", source)
-        self.assertIn("border-bottom: 1px solid #94A3B8", source)
-        self.assertIn("QTableWidget#AdvancedEquationTable QHeaderView::section {\n                background: #EAF4FB;", source)
+        self.assertIn("gridline-color: #A7B5B0", source)
+        self.assertIn("QTableWidget#AdvancedEquationTable {\n                border: 1px solid #5F6F6B;", source)
+        self.assertIn("QTableWidget#AdvancedVariableTable,\n            QTableWidget#AdvancedEquationVariableTable {\n                border: 1px solid #5F6F6B;", source)
+        self.assertIn("border-right: 1px solid #A7B5B0", source)
+        self.assertIn("border-bottom: 1px solid #A7B5B0", source)
+        self.assertIn("QTableWidget#AdvancedEquationTable QHeaderView::section {\n                background: #DFE7E4;", source)
         self.assertNotIn("border-left: 1px solid #000000;", source)
         equation_item_style = source[source.index("QTableWidget#AdvancedEquationTable::item {"):source.index("QTableWidget#AdvancedEquationTable::item:selected")]
         self.assertIn("padding: 0;", equation_item_style)
@@ -223,9 +223,9 @@ class StandaloneAppTest(unittest.TestCase):
     def test_main_surfaces_do_not_use_old_yellow_palette(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
-        self.assertIn("QDialog#AdvancedEquationDialog {\n                background: #F4F7FA;", source)
-        self.assertIn("QFrame#AdvancedPanel {\n                background: #FFFFFF;", source)
-        self.assertIn("border: 1px solid #CBD5E1", source)
+        self.assertIn("QDialog#AdvancedEquationDialog {\n                background: #EEF1F2;", source)
+        self.assertIn("QFrame#AdvancedPanel {\n                background: #FAFAF7;", source)
+        self.assertIn("border: 1px solid #B8C2BF", source)
         for old_color in ("#FFF8E8", "#FFFDF4", "#D8BC67", "#B89C45"):
             self.assertNotIn(old_color, source)
 
@@ -280,19 +280,19 @@ class StandaloneAppTest(unittest.TestCase):
         equation_type_button_block = source[source.index("QPushButton#EquationTypeButton {"):source.index("QPushButton#EquationTypeButton:pressed {")]
         self.assertNotIn("font-weight:", equation_type_button_block)
         for style_id, color in (
-            ("EquationType_1_Explicit", "#5B8FB9"),
-            ("EquationType_2_Implicit", "#7A6FA8"),
-            ("EquationType_3_ParametricCurve", "#6A9A72"),
-            ("EquationType_4_ParametricSurface", "#4F9A94"),
-            ("EquationType_5_PolarCylindrical", "#C8874A"),
-            ("EquationType_6_Spherical", "#A46A9E"),
-            ("EquationType_7_InequalityRegion", "#B86666"),
-            ("EquationType_8_SystemIntersection", "#8B75B7"),
-            ("EquationType_9_DifferentialODE", "#4F9FC6"),
+            ("EquationType_1_Explicit", "#6E8491"),
+            ("EquationType_2_Implicit", "#79728F"),
+            ("EquationType_3_ParametricCurve", "#718D73"),
+            ("EquationType_4_ParametricSurface", "#668D89"),
+            ("EquationType_5_PolarCylindrical", "#A47E58"),
+            ("EquationType_6_Spherical", "#8C6F89"),
+            ("EquationType_7_InequalityRegion", "#9A6967"),
+            ("EquationType_8_SystemIntersection", "#82769E"),
+            ("EquationType_9_DifferentialODE", "#678EA0"),
         ):
             self.assertIn(f'QPushButton#EquationTypeButton[buttonStyleId="{style_id}"]', source)
             self.assertIn(f"background: {color};", source)
-        self.assertIn("QPushButton#EquationTypeButton:checked {\n                background: #111827;", source)
+        self.assertIn("QPushButton#EquationTypeButton:checked {\n                background: #465854;", source)
         self.assertIn('self._set_equation_type(str(button.property("equationTypeName") or button.text()), load_example=True)', source)
         self.assertNotIn("self.equation_type_stack = QStackedWidget()", source)
         self.assertNotIn("AdvancedEquationTypeSchema", source)
@@ -464,10 +464,10 @@ class StandaloneAppTest(unittest.TestCase):
 
         self.assertIn("QPushButton#GeometryPreviewObjectButton", source)
         self.assertIn("QPushButton#ToolWarmButton", source)
-        self.assertIn("background: #F3F7FC", source)
-        self.assertIn("border: 1px solid #A8B6C8", source)
-        self.assertIn("background: #EAF4FF", source)
-        self.assertIn("background: #D8E4F2", source)
+        self.assertIn("background: #EEF3F1", source)
+        self.assertIn("border: 1px solid #9FAEAA", source)
+        self.assertIn("background: #E2EAE7", source)
+        self.assertIn("background: #D3DDD9", source)
         self.assertIn("QPushButton#GeometryPreviewObjectButton:pressed", source)
         default_style = source[source.index("def _set_dialog_style"):source.index("def _add_variable_row")]
         self.assertNotIn("qlineargradient", default_style)
@@ -661,14 +661,14 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn('("EN", "HeaderEnglishButton", 58)', source)
         self.assertNotIn('("TR", "HeaderTurkishButton", 58)', source)
         for style_id, color in (
-            ("NewButton", "#2F6B5F"),
-            ("OpenButton", "#2E5D8A"),
-            ("SaveButton", "#4F6B2F"),
-            ("SaveAsButton", "#6B4C7D"),
-            ("HeaderScienceButton", "#F3F7FC"),
-            ("HeaderAboutButton", "#F8F5EE"),
-            ("HeaderEnglishButton", "#B91C1C"),
-            ("HeaderTurkishButton", "#1D4ED8"),
+            ("NewButton", "#5F7F75"),
+            ("OpenButton", "#5B718C"),
+            ("SaveButton", "#6F8059"),
+            ("SaveAsButton", "#786A8A"),
+            ("HeaderScienceButton", "#E9EFEA"),
+            ("HeaderAboutButton", "#EFEAE2"),
+            ("HeaderEnglishButton", "#9C4E4E"),
+            ("HeaderTurkishButton", "#4E648F"),
         ):
             self.assertIn(f'QPushButton#HeaderWarmButton[buttonStyleId="{style_id}"]', source)
             self.assertIn(f"background: {color};", source)
@@ -685,11 +685,11 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("plot_file_buttons.addWidget", source)
         self.assertIn("QFrame#AdvancedEquationTablePanel,", source)
         self.assertIn("QFrame#AdvancedVariablePanel,", source)
-        self.assertIn("border: 1px solid #CBD5E1;", source)
+        self.assertIn("border: 1px solid #B8C2BF;", source)
         self.assertIn("QFrame#AdvancedExamplesPanel {", source)
-        self.assertIn("QWidget#AdvancedGraphViewCluster {\n                background: rgba(255, 255, 255, 185);", source)
-        self.assertIn("border: 1px solid #CBD5E1", source)
-        self.assertIn("QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton {\n                background: rgba(255, 255, 255, 72);", source)
+        self.assertIn("QWidget#AdvancedGraphViewCluster {\n                background: rgba(250, 250, 247, 198);", source)
+        self.assertIn("border: 1px solid #B8C2BF", source)
+        self.assertIn("QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton {\n                background: rgba(238, 243, 241, 120);", source)
         self.assertNotIn("AdvancedPlotCameraToolbar", source)
         self.assertNotIn("def _is_plot_file_button", source)
         self.assertNotIn("plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)", source)

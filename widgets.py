@@ -17,24 +17,24 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> s
     line_edit_selector = _selector_each(selector, " QLineEdit")
     return f"""
         {selector} {{
-            background: #F3F7FC;
-            border: 1px solid #A8B6C8;
+            background: #EEF3F1;
+            border: 1px solid #9FAEAA;
             border-radius: 5px;
-            color: #111827;
+            color: #1F2A2E;
             font-size: 11px;
             padding: 0;
             margin: 0;
-            selection-background-color: #BFDBFE;
+            selection-background-color: #C9D8D2;
             min-height: 23px;
             max-height: 23px;
         }}
         {hover_selector} {{
-            background: #EAF4FF;
-            border-color: #7EA6D9;
+            background: #E2EAE7;
+            border-color: #829792;
         }}
         {focus_selector} {{
-            background: #F8FAFC;
-            border-color: #2563EB;
+            background: #FAFAF7;
+            border-color: #6E8491;
         }}
         {line_edit_selector} {{
             padding: 0;
@@ -116,23 +116,23 @@ class CompactButtonStepper(QWidget):
         self.setStyleSheet(
             """
             QWidget[compactStepper="true"] {
-                background: #F3F7FC;
-                border: 1px solid #7EA6D9;
+                background: #EEF3F1;
+                border: 1px solid #829792;
                 border-radius: 5px;
                 outline: none;
             }
             QWidget[compactStepper="true"]:hover {
-                background: #EAF4FF;
-                border-color: #2563EB;
+                background: #E2EAE7;
+                border-color: #6E8491;
             }
             QLineEdit#CompactStepperField {
                 background: transparent;
                 border: none;
-                color: #111827;
+                color: #1F2A2E;
                 font-size: 11px;
                 padding: 0 0 1px 1px;
                 margin: 0;
-                selection-background-color: #BFDBFE;
+                selection-background-color: #C9D8D2;
             }
             """
         )
