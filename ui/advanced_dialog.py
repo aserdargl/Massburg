@@ -57,6 +57,7 @@ from advanced_math_service import (
     AdvancedVariable,
     advanced_equation_symbol,
     clean_advanced_variable,
+    evaluate_advanced_implicit,
     evaluate_advanced_plot,
     evaluate_advanced_surface,
     expression_variable_names,
@@ -71,6 +72,7 @@ ADVANCED_EQUATION_COLORS = ("#2563EB", "#DC2626", "#16A34A", "#9333EA", "#EA580C
 ADVANCED_COLOR_ALPHA = 128
 ADVANCED_STATE_VERSION = 1
 SURFACE_SAMPLE_COUNT = 70
+IMPLICIT_RESOLUTION_PRESETS = {"Low": 32, "Med": 48, "High": 64}
 EQ_COL_PRECISION = 0
 EQ_COL_MIN_INCLUSIVE = 1
 EQ_COL_MIN = 2
@@ -505,6 +507,8 @@ class AdvancedEquationDialog(QDialog):
         controls.addLayout(self._build_graph_mode_toolbar())
         controls.addStretch(1)
         top_layout.addLayout(controls)
+        self.implicit_controls = self._build_implicit_controls()
+        top_layout.addWidget(self.implicit_controls)
 
         self._build_graph_view_cluster()
         self._build_graph_arrow_cluster()
@@ -768,12 +772,15 @@ class AdvancedEquationDialog(QDialog):
         self.mode_group.setExclusive(True)
         self.btn_mode_2d = self._make_graph_toolbar_button("2D", 30, "2D graph", checkable=True)
         self.btn_mode_3d = self._make_graph_toolbar_button("3D", 30, "3D graph", checkable=True)
+        self.btn_mode_implicit = self._make_graph_toolbar_button("Implicit", 62, "Implicit F(x,y,z) surface", checkable=True)
         self.btn_mode_2d.setChecked(True)
         self.mode_group.addButton(self.btn_mode_2d)
         self.mode_group.addButton(self.btn_mode_3d)
+        self.mode_group.addButton(self.btn_mode_implicit)
         self.mode_group.buttonClicked.connect(lambda _button: self._set_plot_mode())
         toolbar.addWidget(self.btn_mode_2d)
         toolbar.addWidget(self.btn_mode_3d)
+        toolbar.addWidget(self.btn_mode_implicit)
         toolbar.addSpacing(4)
 
         self._sync_graph_toolbar_state()
@@ -804,6 +811,65 @@ class AdvancedEquationDialog(QDialog):
 
         self._sync_graph_toolbar_state()
         return toolbar
+
+    def _build_implicit_controls(self) -> QWidget:
+        panel = QWidget()
+        panel.setObjectName("AdvancedImplicitControls")
+        layout = QHBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(5)
+
+        expression_label = QLabel("F(x,y,z)")
+        expression_label.setObjectName("AdvancedLabel")
+        self.implicit_expression_edit = QLineEdit("sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)")
+        self.implicit_expression_edit.setObjectName("AdvancedImplicitExpression")
+        self.implicit_expression_edit.setToolTip("Implicit equation. TPMS example: sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)")
+        self.implicit_expression_edit.textChanged.connect(lambda _text: self._schedule_redraw())
+
+        iso_label = QLabel("Iso")
+        iso_label.setObjectName("AdvancedLabel")
+        self.implicit_iso_spin = AdvancedValueSpinBox()
+        self.implicit_iso_spin.setObjectName("AdvancedImplicitSpin")
+        self.implicit_iso_spin.setRange(-1.0e6, 1.0e6)
+        self.implicit_iso_spin.setDecimals(6)
+        self.implicit_iso_spin.setSingleStep(0.1)
+        self.implicit_iso_spin.setFixedSize(58, 25)
+        self.implicit_iso_spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedImplicitSpin"))
+        self.implicit_iso_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: #FFFFFF; }")
+        self.implicit_iso_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
+
+        thickness_label = QLabel("Thick")
+        thickness_label.setObjectName("AdvancedLabel")
+        self.implicit_thickness_spin = AdvancedValueSpinBox()
+        self.implicit_thickness_spin.setObjectName("AdvancedImplicitSpin")
+        self.implicit_thickness_spin.setRange(0.0, 1.0e6)
+        self.implicit_thickness_spin.setDecimals(6)
+        self.implicit_thickness_spin.setSingleStep(0.1)
+        self.implicit_thickness_spin.setFixedSize(58, 25)
+        self.implicit_thickness_spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedImplicitSpin"))
+        self.implicit_thickness_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: #FFFFFF; }")
+        self.implicit_thickness_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
+
+        self.implicit_resolution_group = QButtonGroup(self)
+        self.implicit_resolution_group.setExclusive(True)
+        self.implicit_resolution_buttons = {}
+        for label, samples in IMPLICIT_RESOLUTION_PRESETS.items():
+            button = self._make_graph_toolbar_button(label, 38, f"{samples} x {samples} x {samples} implicit grid", checkable=True)
+            button.setProperty("implicitResolution", samples)
+            self.implicit_resolution_group.addButton(button)
+            self.implicit_resolution_buttons[label] = button
+            layout.addWidget(button)
+        self.implicit_resolution_buttons["Med"].setChecked(True)
+        self.implicit_resolution_group.buttonClicked.connect(lambda _button: self._schedule_redraw())
+
+        layout.insertWidget(0, expression_label)
+        layout.insertWidget(1, self.implicit_expression_edit, 1)
+        layout.insertWidget(2, iso_label)
+        layout.insertWidget(3, self.implicit_iso_spin)
+        layout.insertWidget(4, thickness_label)
+        layout.insertWidget(5, self.implicit_thickness_spin)
+        panel.setVisible(False)
+        return panel
 
     def _build_graph_view_cluster(self):
         self.graph_view_cluster = QWidget()
@@ -875,6 +941,8 @@ class AdvancedEquationDialog(QDialog):
         return QIcon(pixmap)
 
     def _plot_mode(self) -> str:
+        if getattr(self, "btn_mode_implicit", None) is not None and self.btn_mode_implicit.isChecked():
+            return "Implicit"
         return "3D" if self.btn_mode_3d.isChecked() else "2D"
 
     def _on_pyvista_engine_clicked(self, checked: bool):
@@ -885,11 +953,17 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _sync_graph_toolbar_state(self):
-        enabled = self._plot_mode() == "3D"
+        mode = self._plot_mode()
+        enabled = mode in {"3D", "Implicit"}
+        implicit = mode == "Implicit"
+        if hasattr(self, "implicit_controls"):
+            self.implicit_controls.setVisible(implicit)
         if hasattr(self, "btn_matplot_engine"):
-            self.btn_matplot_engine.setEnabled(enabled)
+            self.btn_matplot_engine.setEnabled(enabled and not implicit)
         if hasattr(self, "btn_pyvista_engine"):
             self.btn_pyvista_engine.setEnabled(enabled and self._pyvista_runtime_available())
+            if implicit and self._pyvista_runtime_available():
+                self.btn_pyvista_engine.setChecked(True)
             if not self._pyvista_runtime_available():
                 self.btn_pyvista_engine.setToolTip("PyVistaQt needs a desktop graphics context. Install pyvistaqt and run with the normal Qt platform.")
                 self.btn_matplot_engine.setChecked(True)
@@ -952,13 +1026,13 @@ class AdvancedEquationDialog(QDialog):
         self._matplot_view_azim = azimuth
         if current is self.matplot_canvas or current is self.pyvista_widget:
             self._redraw_plot()
-        elif self._plot_mode() == "3D":
+        elif self._plot_mode() in {"3D", "Implicit"}:
             self._redraw_plot()
 
     def _nudge_graph_camera_view(self, delta_azim: float, delta_elev: float):
         self._matplot_view_azim = (self._matplot_view_azim + float(delta_azim)) % 360
         self._matplot_view_elev = max(-90.0, min(90.0, self._matplot_view_elev + float(delta_elev)))
-        if self._plot_mode() == "3D":
+        if self._plot_mode() in {"3D", "Implicit"}:
             self._redraw_plot()
 
     def _handle_graph_arrow_key_event(self, watched, event) -> bool:
@@ -1116,6 +1190,18 @@ class AdvancedEquationDialog(QDialog):
                 color: #334155;
                 font-size: 10pt;
                 padding: 4px 6px;
+            }
+            QWidget#AdvancedImplicitControls {
+                background: transparent;
+                border: none;
+            }
+            QLineEdit#AdvancedImplicitExpression {
+                border: 1px solid #D7E3EE;
+                border-radius: 5px;
+                background: #FFFFFF;
+                color: #111827;
+                min-height: 23px;
+                padding: 0 6px;
             }
             QSlider::groove:horizontal {
                 height: 5px;
@@ -1501,6 +1587,12 @@ class AdvancedEquationDialog(QDialog):
             "plot_mode": self._plot_mode(),
             "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
             "show_point": self._show_graph_point(),
+            "implicit": {
+                "expression": self._implicit_expression(),
+                "iso": float(self.implicit_iso_spin.value()),
+                "thickness": float(self.implicit_thickness_spin.value()),
+                "resolution": self._implicit_resolution(),
+            },
             "camera": {"elev": float(self._matplot_view_elev), "azim": float(self._matplot_view_azim)},
         }
 
@@ -1567,6 +1659,12 @@ class AdvancedEquationDialog(QDialog):
                 "plot_mode": "2D",
                 "plot_engine": "matplot",
                 "show_point": True,
+                "implicit": {
+                    "expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)",
+                    "iso": 0.0,
+                    "thickness": 0.0,
+                    "resolution": IMPLICIT_RESOLUTION_PRESETS["Med"],
+                },
                 "camera": {"elev": 26.0, "azim": -55.0},
             }
         )
@@ -1648,18 +1746,34 @@ class AdvancedEquationDialog(QDialog):
             self.btn_angle_gradian.setChecked(True)
         else:
             self.btn_angle_radian.setChecked(True)
-        self.btn_mode_3d.setChecked(str(payload.get("plot_mode") or "2D") == "3D")
-        self.btn_mode_2d.setChecked(not self.btn_mode_3d.isChecked())
+        plot_mode = str(payload.get("plot_mode") or "2D")
+        self.btn_mode_implicit.setChecked(plot_mode == "Implicit")
+        self.btn_mode_3d.setChecked(plot_mode == "3D")
+        self.btn_mode_2d.setChecked(not self.btn_mode_3d.isChecked() and not self.btn_mode_implicit.isChecked())
         use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))
         self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
         self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
         self.btn_show_point.setChecked(bool(payload.get("show_point", True)))
+        implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}
+        self.implicit_expression_edit.setText(str(implicit.get("expression") or "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)"))
+        try:
+            self.implicit_iso_spin.setValue(float(implicit.get("iso", 0.0)))
+            self.implicit_thickness_spin.setValue(max(0.0, float(implicit.get("thickness", 0.0))))
+        except (TypeError, ValueError):
+            pass
+        try:
+            resolution = int(implicit.get("resolution", IMPLICIT_RESOLUTION_PRESETS["Med"]))
+        except (TypeError, ValueError):
+            resolution = IMPLICIT_RESOLUTION_PRESETS["Med"]
+        closest_label = min(IMPLICIT_RESOLUTION_PRESETS, key=lambda label: abs(IMPLICIT_RESOLUTION_PRESETS[label] - resolution))
+        self.implicit_resolution_buttons[closest_label].setChecked(True)
         camera = payload.get("camera") if isinstance(payload.get("camera"), dict) else {}
         try:
             self._matplot_view_elev = float(camera.get("elev", self._matplot_view_elev))
             self._matplot_view_azim = float(camera.get("azim", self._matplot_view_azim))
         except (TypeError, ValueError):
             pass
+        self._sync_graph_toolbar_state()
 
     def _make_spin(self, value: float, callback) -> QDoubleSpinBox:
         spin = AdvancedValueSpinBox()
@@ -1813,7 +1927,7 @@ class AdvancedEquationDialog(QDialog):
 
     def _next_variable_name(self) -> str:
         used = {self._variable_name_at(row) for row in range(self.variable_table.rowCount())}
-        for name in ("x", "a", "b", "c", "d", "k"):
+        for name in ("x", "y", "z", "a", "b", "c", "d", "k"):
             if name not in used:
                 return name
         index = 1
@@ -1823,12 +1937,17 @@ class AdvancedEquationDialog(QDialog):
 
     def _detect_variables(self):
         try:
-            aliases = self._equation_aliases(self._equation_entries())
             names = []
-            for _label, expression in self._equation_entries():
-                for name in expression_variable_names(expression):
-                    if name not in aliases and name not in names:
+            if self._plot_mode() == "Implicit":
+                for name in expression_variable_names(self._implicit_expression()):
+                    if name not in names:
                         names.append(name)
+            else:
+                aliases = self._equation_aliases(self._equation_entries())
+                for _label, expression in self._equation_entries():
+                    for name in expression_variable_names(expression):
+                        if name not in aliases and name not in names:
+                            names.append(name)
         except Exception as exc:
             QMessageBox.warning(self, "Advanced", str(exc))
             return
@@ -1861,9 +1980,12 @@ class AdvancedEquationDialog(QDialog):
     def _redraw_plot(self):
         try:
             variables = self._variables()
-            equations = self._equation_entries()
             angle_unit = self._angle_unit()
             self._sync_graph_toolbar_state()
+            if self._plot_mode() == "Implicit":
+                self._redraw_pyvista_implicit(variables)
+                return
+            equations = self._equation_entries()
             if self._plot_mode() == "3D":
                 x_name = self._sweep_name(variables)
                 y_name = self._surface_y_name(variables, x_name)
@@ -2025,6 +2147,95 @@ class AdvancedEquationDialog(QDialog):
         self._apply_pyvista_camera()
         plotter.render()
         self.status.setText(" | ".join(status_parts))
+
+    def _implicit_resolution(self) -> int:
+        for button in getattr(self, "implicit_resolution_buttons", {}).values():
+            if button.isChecked():
+                return int(button.property("implicitResolution") or IMPLICIT_RESOLUTION_PRESETS["Med"])
+        return IMPLICIT_RESOLUTION_PRESETS["Med"]
+
+    def _implicit_expression(self) -> str:
+        return str(self.implicit_expression_edit.text() if hasattr(self, "implicit_expression_edit") else "").strip() or "0"
+
+    def _redraw_pyvista_implicit(self, variables: list[AdvancedVariable]):
+        self.plot_stack.setCurrentWidget(self.pyvista_widget)
+        if pv is None or self.pyvista_plotter is None:
+            self.status.setText("Implicit surfaces need PyVistaQt and a desktop graphics context.")
+            return
+        result = evaluate_advanced_implicit(
+            self._implicit_expression(),
+            variables,
+            samples=self._implicit_resolution(),
+            angle_unit=self._angle_unit(),
+        )
+        plotter = self.pyvista_plotter
+        plotter.clear()
+        plotter.set_background("white")
+        values = np.where(np.isfinite(result.values), result.values, np.nan)
+        finite_values = values[np.isfinite(values)]
+        if finite_values.size <= 0:
+            self.status.setText("Implicit expression result is not finite.")
+            plotter.render()
+            return
+        iso = float(self.implicit_iso_spin.value())
+        thickness = max(0.0, float(self.implicit_thickness_spin.value()))
+        iso_values = [iso] if thickness <= 0 else [iso - thickness / 2.0, iso + thickness / 2.0]
+        grid = self._pyvista_implicit_grid(result, values)
+        meshes_added = 0
+        for iso_value in iso_values:
+            if iso_value < float(np.nanmin(finite_values)) or iso_value > float(np.nanmax(finite_values)):
+                continue
+            mesh = grid.contour(isosurfaces=[float(iso_value)], scalars="F")
+            if getattr(mesh, "n_points", 0) <= 0:
+                continue
+            plotter.add_mesh(
+                mesh,
+                color="#2563EB",
+                opacity=1.0,
+                smooth_shading=True,
+                show_edges=False,
+            )
+            meshes_added += 1
+        if meshes_added <= 0:
+            self.status.setText("No implicit iso surface in the current x/y/z ranges.")
+            plotter.render()
+            return
+        plotter.show_grid(
+            xtitle=result.x_name,
+            ytitle=result.y_name,
+            ztitle=result.z_name,
+            color="#334155",
+            grid="back",
+            location="outer",
+            font_size=10,
+        )
+        plotter.add_axes(
+            xlabel=result.x_name,
+            ylabel=result.y_name,
+            zlabel=result.z_name,
+            color="#0F172A",
+            line_width=2,
+        )
+        self._apply_pyvista_camera()
+        plotter.render()
+        self.status.setText(
+            f"Implicit: F({result.x_name},{result.y_name},{result.z_name})={result.point_value:.4g}, "
+            f"iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()}"
+        )
+
+    @staticmethod
+    def _pyvista_implicit_grid(result, values: np.ndarray):
+        dimensions = values.shape
+        spacing = (
+            float(result.x_values[1] - result.x_values[0]) if len(result.x_values) > 1 else 1.0,
+            float(result.y_values[1] - result.y_values[0]) if len(result.y_values) > 1 else 1.0,
+            float(result.z_values[1] - result.z_values[0]) if len(result.z_values) > 1 else 1.0,
+        )
+        origin = (float(result.x_values[0]), float(result.y_values[0]), float(result.z_values[0]))
+        grid_class = getattr(pv, "ImageData", None) or getattr(pv, "UniformGrid")
+        grid = grid_class(dimensions=dimensions, spacing=spacing, origin=origin)
+        grid.point_data["F"] = np.asarray(values, dtype=float).ravel(order="F")
+        return grid
 
     def _apply_pyvista_camera(self):
         if self.pyvista_plotter is None:

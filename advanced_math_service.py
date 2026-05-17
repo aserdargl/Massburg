@@ -77,6 +77,18 @@ class AdvancedSurfaceResult:
     point_z: float
 
 
+@dataclass(frozen=True)
+class AdvancedImplicitResult:
+    x_name: str
+    y_name: str
+    z_name: str
+    x_values: np.ndarray
+    y_values: np.ndarray
+    z_values: np.ndarray
+    values: np.ndarray
+    point_value: float
+
+
 def _normalize_angle_unit(angle_unit: str | None) -> str:
     text = str(angle_unit or "radian").strip().lower()
     if text in {"degree", "degrees", "deg"}:
@@ -283,4 +295,55 @@ def evaluate_advanced_surface(
         point_x=float(x_variable.current),
         point_y=float(y_variable.current),
         point_z=point_z,
+    )
+
+
+def evaluate_advanced_implicit(
+    expression: str,
+    variables: list[AdvancedVariable],
+    samples: int = 48,
+    angle_unit: str = "radian",
+) -> AdvancedImplicitResult:
+    expression = pythonize_math_expression(expression or "0")
+    by_name = {variable.name: variable for variable in variables}
+
+    def axis_variable(name: str) -> AdvancedVariable:
+        variable = by_name.get(name)
+        if variable is not None:
+            return variable
+        return AdvancedVariable(name=name, minimum=-10.0, maximum=10.0, current=0.0)
+
+    x_variable = axis_variable("x")
+    y_variable = axis_variable("y")
+    z_variable = axis_variable("z")
+    count = max(12, min(96, int(samples or 48)))
+    x_values = np.linspace(x_variable.minimum, x_variable.maximum, count)
+    y_values = np.linspace(y_variable.minimum, y_variable.maximum, count)
+    z_values = np.linspace(z_variable.minimum, z_variable.maximum, count)
+    x_grid, y_grid, z_grid = np.meshgrid(x_values, y_values, z_values, indexing="ij")
+    context = {variable.name: variable.current for variable in variables}
+    context.update({"x": x_grid, "y": y_grid, "z": z_grid})
+    context.update(_angle_context(angle_unit))
+    values = np.asarray(safe_eval_math_expression(expression, context), dtype=float)
+    if values.ndim == 0:
+        values = np.full_like(x_grid, float(values), dtype=float)
+    if values.shape != x_grid.shape:
+        values = np.reshape(values, x_grid.shape)
+    if not np.isfinite(values).any():
+        raise ValueError("Implicit expression result is not finite in this range.")
+    point_context = {variable.name: variable.current for variable in variables}
+    point_context.update({"x": x_variable.current, "y": y_variable.current, "z": z_variable.current})
+    point_context.update(_angle_context(angle_unit))
+    point_value = float(np.asarray(safe_eval_math_expression(expression, point_context), dtype=float).reshape(-1)[0])
+    if not math.isfinite(point_value):
+        raise ValueError("Current implicit point is not finite.")
+    return AdvancedImplicitResult(
+        x_name=x_variable.name,
+        y_name=y_variable.name,
+        z_name=z_variable.name,
+        x_values=x_values,
+        y_values=y_values,
+        z_values=z_values,
+        values=values,
+        point_value=point_value,
     )

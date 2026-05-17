@@ -119,6 +119,33 @@ class StandaloneAppTest(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, source)
 
+    def test_implicit_surface_controls_and_pyvista_contour_path(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        service = (ROOT / "advanced_math_service.py").read_text(encoding="utf-8")
+
+        self.assertIn('IMPLICIT_RESOLUTION_PRESETS = {"Low": 32, "Med": 48, "High": 64}', source)
+        self.assertIn('self.btn_mode_implicit = self._make_graph_toolbar_button("Implicit"', source)
+        self.assertIn("self.implicit_expression_edit = QLineEdit", source)
+        self.assertIn("sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", source)
+        self.assertIn("self.implicit_iso_spin", source)
+        self.assertIn("self.implicit_thickness_spin", source)
+        self.assertIn("button.setProperty(\"implicitResolution\", samples)", source)
+        self.assertIn('if self._plot_mode() == "Implicit":', source)
+        self.assertIn("self._redraw_pyvista_implicit(variables)", source)
+        self.assertIn("evaluate_advanced_implicit(", source)
+        self.assertIn("grid.contour(isosurfaces=[float(iso_value)], scalars=\"F\")", source)
+        self.assertIn("iso - thickness / 2.0, iso + thickness / 2.0", source)
+        self.assertIn('for name in ("x", "y", "z", "a", "b", "c", "d", "k"):', source)
+        self.assertIn('if self._plot_mode() == "Implicit":\n                for name in expression_variable_names(self._implicit_expression()):', source)
+        self.assertIn("else:\n                aliases = self._equation_aliases(self._equation_entries())", source)
+        self.assertIn('"implicit": {', source)
+        self.assertIn("QLineEdit#AdvancedImplicitExpression", source)
+
+        self.assertIn("class AdvancedImplicitResult", service)
+        self.assertIn("def evaluate_advanced_implicit(", service)
+        self.assertIn('context.update({"x": x_grid, "y": y_grid, "z": z_grid})', service)
+        self.assertIn('return AdvancedVariable(name=name, minimum=-10.0, maximum=10.0, current=0.0)', service)
+
     def test_buttons_use_dataprep_advanced_style(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
