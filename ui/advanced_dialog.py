@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
     QColorDialog,
     QDialog,
     QDoubleSpinBox,
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -228,6 +229,11 @@ class AdvancedEquationDialog(QDialog):
         self.btn_save_advanced.setFixedSize(45, 25)
         self.btn_save_advanced.setToolTip("Save this Advanced setup separately")
         self.btn_save_advanced.clicked.connect(self._save_advanced_state)
+        self.btn_save_advanced_as = QPushButton("Save As")
+        self.btn_save_advanced_as.setObjectName("ToolWarmButton")
+        self.btn_save_advanced_as.setFixedSize(65, 25)
+        self.btn_save_advanced_as.setToolTip("Save this Advanced setup to a chosen file")
+        self.btn_save_advanced_as.clicked.connect(self._save_advanced_state_as)
         equation_buttons.addWidget(self.btn_matplot_engine)
         equation_buttons.addWidget(self.btn_pyvista_engine)
         equation_buttons.addWidget(self.btn_show_point)
@@ -236,6 +242,7 @@ class AdvancedEquationDialog(QDialog):
         equation_buttons.addWidget(self.btn_angle_gradian)
         equation_buttons.addStretch(1)
         equation_buttons.addWidget(self.btn_save_advanced)
+        equation_buttons.addWidget(self.btn_save_advanced_as)
         equation_buttons.addWidget(self.btn_add_equation)
         equation_buttons.addWidget(self.btn_remove_equation)
         equation_row.addLayout(equation_buttons)
@@ -1034,14 +1041,36 @@ class AdvancedEquationDialog(QDialog):
             "camera": {"elev": float(self._matplot_view_elev), "azim": float(self._matplot_view_azim)},
         }
 
-    def _save_advanced_state(self):
-        path = self._advanced_state_path()
+    def _write_advanced_state_to_path(self, path: Path):
         try:
             path.write_text(json.dumps(self._advanced_state_payload(), ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception as exc:
             self.status.setText(f"Advanced save failed: {exc}")
+            return False
+        return True
+
+    def _save_advanced_state(self):
+        path = self._advanced_state_path()
+        if not self._write_advanced_state_to_path(path):
             return
         self.status.setText(f"Advanced saved separately: {path.name}")
+
+    def _save_advanced_state_as(self):
+        default_path = self._advanced_state_path()
+        selected, _filter = QFileDialog.getSaveFileName(
+            self,
+            "Save Advanced Setup As",
+            str(default_path),
+            "Advanced setup (*.json);;All files (*)",
+        )
+        if not selected:
+            return
+        path = Path(selected)
+        if path.suffix == "":
+            path = path.with_suffix(".json")
+        if not self._write_advanced_state_to_path(path):
+            return
+        self.status.setText(f"Advanced saved as: {path.name}")
 
     def _load_saved_advanced_state(self):
         path = self._advanced_state_path()

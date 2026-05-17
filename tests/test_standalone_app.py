@@ -111,6 +111,17 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("self.plot_widget.setRange(xRange=previous_view_range[0], yRange=previous_view_range[1], padding=0)", source)
         self.assertIn("show_point and bool(self._equation_range_mask", source)
 
+    def test_save_as_uses_same_advanced_state_payload(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn("QFileDialog", source)
+        self.assertIn('QPushButton("Save As")', source)
+        self.assertIn("self.btn_save_advanced_as.clicked.connect(self._save_advanced_state_as)", source)
+        self.assertIn("def _write_advanced_state_to_path(self, path: Path):", source)
+        self.assertIn("json.dumps(self._advanced_state_payload()", source)
+        self.assertIn("QFileDialog.getSaveFileName", source)
+        self.assertIn('path = path.with_suffix(".json")', source)
+
 
 if __name__ == "__main__":
     unittest.main()
