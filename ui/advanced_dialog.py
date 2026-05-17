@@ -745,31 +745,9 @@ class AdvancedEquationDialog(QDialog):
         variable_layout.setContentsMargins(5, 5, 5, 5)
         variable_layout.setSpacing(5)
 
-        self.equation_variable_title = QLabel("Selected equation variables")
-        self.equation_variable_title.setObjectName("AdvancedEquationVariableTitle")
-        variable_layout.addWidget(self.equation_variable_title)
-        self.equation_variable_table = QTableWidget(0, 7)
-        self.equation_variable_table.setObjectName("AdvancedEquationVariableTable")
-        self.equation_variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]", "Value", "Slider"])
-        self.equation_variable_table.verticalHeader().hide()
-        self.equation_variable_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.equation_variable_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.equation_variable_table.setShowGrid(True)
-        self.equation_variable_table.horizontalHeader().setMinimumSectionSize(28)
-        for column in range(self.equation_variable_table.columnCount()):
-            self.equation_variable_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
-        self.equation_variable_table.setColumnWidth(VAR_COL_NAME, 65)
-        self.equation_variable_table.setColumnWidth(VAR_COL_MIN_INCLUSIVE, 14)
-        self.equation_variable_table.setColumnWidth(VAR_COL_MIN, 55)
-        self.equation_variable_table.setColumnWidth(VAR_COL_MAX, 55)
-        self.equation_variable_table.setColumnWidth(VAR_COL_MAX_INCLUSIVE, 14)
-        self.equation_variable_table.setColumnWidth(VAR_COL_VALUE, 55)
-        self.equation_variable_table.setColumnWidth(VAR_COL_SLIDER, 105)
-        self._lock_variable_stepper_columns(self.equation_variable_table)
-        self.equation_variable_table.setFixedHeight(106)
-        self.equation_variable_table.itemClicked.connect(self._on_equation_variable_item_clicked)
-        variable_layout.addWidget(self.equation_variable_table)
-
+        self.global_variable_title = QLabel("General / fallback variables")
+        self.global_variable_title.setObjectName("AdvancedVariableSectionTitle")
+        variable_layout.addWidget(self.global_variable_title)
         self.variable_table = QTableWidget(0, 7)
         self.variable_table.setObjectName("AdvancedVariableTable")
         self.variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]", "Value", "Slider"])
@@ -822,6 +800,37 @@ class AdvancedEquationDialog(QDialog):
         controls.addStretch(1)
         controls.addWidget(self.btn_examples_library)
         variable_layout.addLayout(controls)
+
+        variable_separator = QFrame()
+        variable_separator.setObjectName("AdvancedVariableSeparator")
+        variable_separator.setFrameShape(QFrame.Shape.HLine)
+        variable_separator.setFrameShadow(QFrame.Shadow.Plain)
+        variable_layout.addWidget(variable_separator)
+
+        self.equation_variable_title = QLabel("Selected equation variables")
+        self.equation_variable_title.setObjectName("AdvancedVariableSectionTitle")
+        variable_layout.addWidget(self.equation_variable_title)
+        self.equation_variable_table = QTableWidget(0, 7)
+        self.equation_variable_table.setObjectName("AdvancedEquationVariableTable")
+        self.equation_variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]", "Value", "Slider"])
+        self.equation_variable_table.verticalHeader().hide()
+        self.equation_variable_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.equation_variable_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.equation_variable_table.setShowGrid(True)
+        self.equation_variable_table.horizontalHeader().setMinimumSectionSize(28)
+        for column in range(self.equation_variable_table.columnCount()):
+            self.equation_variable_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
+        self.equation_variable_table.setColumnWidth(VAR_COL_NAME, 65)
+        self.equation_variable_table.setColumnWidth(VAR_COL_MIN_INCLUSIVE, 14)
+        self.equation_variable_table.setColumnWidth(VAR_COL_MIN, 55)
+        self.equation_variable_table.setColumnWidth(VAR_COL_MAX, 55)
+        self.equation_variable_table.setColumnWidth(VAR_COL_MAX_INCLUSIVE, 14)
+        self.equation_variable_table.setColumnWidth(VAR_COL_VALUE, 55)
+        self.equation_variable_table.setColumnWidth(VAR_COL_SLIDER, 105)
+        self._lock_variable_stepper_columns(self.equation_variable_table)
+        self.equation_variable_table.setFixedHeight(106)
+        self.equation_variable_table.itemClicked.connect(self._on_equation_variable_item_clicked)
+        variable_layout.addWidget(self.equation_variable_table)
 
         examples_panel = QFrame()
         examples_panel.setObjectName("AdvancedExamplesPanel")
@@ -1828,11 +1837,18 @@ class AdvancedEquationDialog(QDialog):
                 border-color: #16A34A;
                 color: #166534;
             }
-            QLabel#AdvancedEquationVariableTitle {
+            QLabel#AdvancedVariableSectionTitle {
                 color: #18324B;
                 font-size: 9pt;
                 font-weight: 700;
                 padding: 1px 2px;
+            }
+            QFrame#AdvancedVariableSeparator {
+                color: #CBD5E1;
+                background: #CBD5E1;
+                border: none;
+                min-height: 1px;
+                max-height: 1px;
             }
             QWidget#AdvancedGraphViewCluster {
                 background: rgba(255, 255, 255, 185);
