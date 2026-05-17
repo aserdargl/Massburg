@@ -692,7 +692,10 @@ class AdvancedEquationDialog(QDialog):
         equation_table_layout.addWidget(self.equation_table, 1)
         self.implicit_generate_cluster = self._build_implicit_generate_cluster()
 
-        equation_buttons = QHBoxLayout()
+        self.equation_controls_widget = QWidget()
+        self.equation_controls_widget.setObjectName("AdvancedEquationControlStrip")
+        self.equation_controls_widget.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        equation_buttons = QHBoxLayout(self.equation_controls_widget)
         equation_buttons.setContentsMargins(0, 0, 0, 0)
         equation_buttons.setSpacing(5)
         self.btn_add_equation = QPushButton("+")
@@ -714,7 +717,16 @@ class AdvancedEquationDialog(QDialog):
         equation_buttons.addStretch(1)
         equation_buttons.addWidget(self.implicit_generate_cluster)
         equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationGenerateCluster", self.btn_generate_graph))
-        equation_table_layout.addLayout(equation_buttons)
+        self._refresh_equation_control_strip_width()
+        self.equation_controls_scroll = QScrollArea()
+        self.equation_controls_scroll.setObjectName("AdvancedEquationControlScroll")
+        self.equation_controls_scroll.setWidgetResizable(False)
+        self.equation_controls_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.equation_controls_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.equation_controls_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.equation_controls_scroll.setFixedHeight(42)
+        self.equation_controls_scroll.setWidget(self.equation_controls_widget)
+        equation_table_layout.addWidget(self.equation_controls_scroll)
 
         equation_area_panel = QWidget()
         equation_area_panel.setObjectName("AdvancedEquationAreaPanel")
@@ -1453,6 +1465,14 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setColumnHidden(EQ_COL_DOMAIN, not bool(implicit))
         for widget in getattr(self, "_implicit_only_generate_widgets", []):
             widget.setVisible(implicit)
+        self._refresh_equation_control_strip_width()
+
+    def _refresh_equation_control_strip_width(self):
+        strip = getattr(self, "equation_controls_widget", None)
+        if strip is None:
+            return
+        strip.adjustSize()
+        strip.setMinimumWidth(max(1, strip.sizeHint().width()))
 
     @staticmethod
     def _pyvista_runtime_available() -> bool:
@@ -1606,7 +1626,6 @@ class AdvancedEquationDialog(QDialog):
                 background: #B91C1C;
                 border-color: #FCA5A5;
                 color: #FFFFFF;
-                font-weight: 700;
             }
             QPushButton#HeaderWarmButton[buttonStyleId="HeaderEnglishButton"]:hover {
                 background: #DC2626;
@@ -1615,7 +1634,6 @@ class AdvancedEquationDialog(QDialog):
                 background: #1D4ED8;
                 border-color: #93C5FD;
                 color: #FFFFFF;
-                font-weight: 700;
             }
             QPushButton#HeaderWarmButton[buttonStyleId="HeaderTurkishButton"]:hover {
                 background: #2563EB;
@@ -1663,6 +1681,11 @@ class AdvancedEquationDialog(QDialog):
                 background: transparent;
                 border: none;
             }
+            QScrollArea#AdvancedEquationControlScroll {
+                background: transparent;
+                border: none;
+            }
+            QScrollArea#AdvancedEquationControlScroll > QWidget > QWidget,
             QWidget#EquationTypeButtonStrip {
                 background: transparent;
                 border: none;
@@ -1681,7 +1704,6 @@ class AdvancedEquationDialog(QDialog):
                 background: #F5F8FC;
                 color: #111827;
                 font-size: 9.5pt;
-                font-weight: 600;
             }
             QPushButton#EquationTypeButton:hover {
                 background: #EAF4FF;
@@ -1736,7 +1758,6 @@ class AdvancedEquationDialog(QDialog):
                 background: #111827;
                 border-color: #020617;
                 color: #FFFFFF;
-                font-weight: 700;
             }
             QPushButton#EquationTypeButton:pressed {
                 background: #020617;
@@ -1759,7 +1780,6 @@ class AdvancedEquationDialog(QDialog):
                 color: #111827;
                 padding: 0;
                 font-size: 9pt;
-                font-weight: 400;
             }
             QPushButton#GeometryPreviewObjectButton:hover {
                 background: #EAF4FF;
@@ -1780,7 +1800,6 @@ class AdvancedEquationDialog(QDialog):
                 color: #18324B;
                 padding: 0;
                 font-size: 8pt;
-                font-weight: 600;
             }
             QPushButton#EquationDomainButton:hover {
                 background: #EAF4FF;
@@ -1798,7 +1817,6 @@ class AdvancedEquationDialog(QDialog):
                 color: #18324B;
                 padding: 0;
                 font-size: 8pt;
-                font-weight: 600;
             }
             QPushButton#EquationDomainSameButton:hover,
             QPushButton#EquationDomainDefButton:hover {

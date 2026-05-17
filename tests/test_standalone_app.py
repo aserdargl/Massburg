@@ -277,7 +277,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('button.setProperty("equationTypeName", name)', source)
         self.assertIn("button.setFixedSize(100, 34)", source)
         self.assertIn("font-size: 9.5pt;", source)
-        self.assertIn("font-weight: 600;", source)
+        equation_type_button_block = source[source.index("QPushButton#EquationTypeButton {"):source.index("QPushButton#EquationTypeButton:pressed {")]
+        self.assertNotIn("font-weight:", equation_type_button_block)
         for style_id, color in (
             ("EquationType_1_Explicit", "#5B8FB9"),
             ("EquationType_2_Implicit", "#7A6FA8"),
@@ -587,7 +588,14 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("cluster.setFrameShape(QFrame.Shape.StyledPanel)", source)
         self.assertIn("cluster_layout.setContentsMargins(6, 4, 6, 4)", source)
         self.assertIn("layout.setContentsMargins(6, 4, 6, 4)", source)
-        button_block = source[source.index('equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationEditCluster"'):source.index("equation_table_layout.addLayout(equation_buttons)")]
+        self.assertIn('self.equation_controls_widget.setObjectName("AdvancedEquationControlStrip")', source)
+        self.assertIn('self.equation_controls_scroll.setObjectName("AdvancedEquationControlScroll")', source)
+        self.assertIn("self.equation_controls_scroll.setWidgetResizable(False)", source)
+        self.assertIn("self.equation_controls_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)", source)
+        self.assertIn("self.equation_controls_scroll.setWidget(self.equation_controls_widget)", source)
+        self.assertIn("def _refresh_equation_control_strip_width(self):", source)
+        self.assertIn("strip.setMinimumWidth(max(1, strip.sizeHint().width()))", source)
+        button_block = source[source.index('equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationEditCluster"'):source.index("equation_table_layout.addWidget(self.equation_controls_scroll)")]
         expected_order = [
             "AdvancedEquationEditCluster",
             "btn_add_equation",
@@ -681,7 +689,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("equation_table_layout = QVBoxLayout(equation_table_panel)", source)
         self.assertIn("equation_table_layout.setContentsMargins(5, 5, 5, 5)", source)
         self.assertIn("equation_table_layout.addWidget(self.equation_table, 1)", source)
-        self.assertIn("equation_table_layout.addLayout(equation_buttons)", source)
+        self.assertIn("equation_table_layout.addWidget(self.equation_controls_scroll)", source)
         self.assertIn('equation_area_panel.setObjectName("AdvancedEquationAreaPanel")', source)
         self.assertIn("equation_area_layout = QHBoxLayout(equation_area_panel)", source)
         self.assertIn("equation_area_layout.addWidget(equation_table_panel, 1)", source)
