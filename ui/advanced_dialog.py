@@ -1429,6 +1429,19 @@ class AdvancedEquationDialog(QDialog):
             raise ValueError("Add at least one equation.")
         return entries
 
+    def _visible_equation_rows(self) -> list[tuple[int, str, str]]:
+        entries = []
+        for row in range(self.equation_table.rowCount()):
+            if not self._equation_visible(row):
+                continue
+            label_item = self.equation_table.item(row, EQ_COL_NAME)
+            expression_item = self.equation_table.item(row, EQ_COL_EXPRESSION)
+            label = str(label_item.text() if label_item is not None else f"F(x{row})").strip() or f"F(x{row})"
+            expression = str(expression_item.text() if expression_item is not None else "").strip()
+            if expression:
+                entries.append((row, label, expression))
+        return entries
+
     def _equation_visible(self, row: int) -> bool:
         item = self.equation_table.item(row, EQ_COL_VISIBLE)
         return item is None or bool(item.data(Qt.ItemDataRole.UserRole))
@@ -1919,9 +1932,10 @@ class AdvancedEquationDialog(QDialog):
         try:
             names = []
             if self._plot_mode() == "Implicit":
-                for name in expression_variable_names(self._implicit_expression()):
-                    if name not in names:
-                        names.append(name)
+                for _row, _label, expression in self._visible_equation_rows():
+                    for name in expression_variable_names(expression):
+                        if name not in names:
+                            names.append(name)
             else:
                 aliases = self._equation_aliases(self._equation_entries())
                 for _label, expression in self._equation_entries():
@@ -2137,23 +2151,6 @@ class AdvancedEquationDialog(QDialog):
     def _implicit_expression(self) -> str:
         return str(self.implicit_expression_edit.text() if hasattr(self, "implicit_expression_edit") else "").strip() or "0"
 
-    @staticmethod
-    def _normalized_expression_key(expression: str) -> str:
-        return "".join(str(expression or "").split()).lower()
-
-    def _implicit_expression_hidden_by_equation_table(self) -> bool:
-        implicit_key = self._normalized_expression_key(self._implicit_expression())
-        hidden_match = False
-        for row in range(self.equation_table.rowCount()):
-            expression_item = self.equation_table.item(row, EQ_COL_EXPRESSION)
-            expression_key = self._normalized_expression_key(expression_item.text() if expression_item is not None else "")
-            if expression_key != implicit_key:
-                continue
-            if self._equation_visible(row):
-                return False
-            hidden_match = True
-        return hidden_match
-
     def _redraw_pyvista_implicit(self, variables: list[AdvancedVariable]):
         self.plot_stack.setCurrentWidget(self.pyvista_widget)
         if pv is None or self.pyvista_plotter is None:
@@ -2162,50 +2159,56 @@ class AdvancedEquationDialog(QDialog):
         plotter = self.pyvista_plotter
         plotter.clear()
         plotter.set_background("white")
-        if self._implicit_expression_hidden_by_equation_table():
-            self.status.setText("Implicit expression is hidden by the Equation row visibility.")
-            plotter.render()
-            return
-        result = evaluate_advanced_implicit(
-            self._implicit_expression(),
-            variables,
-            samples=self._implicit_resolution(),
-            angle_unit=self._angle_unit(),
-        )
-        values = np.where(np.isfinite(result.values), result.values, np.nan)
-        finite_values = values[np.isfinite(values)]
-        if finite_values.size <= 0:
-            self.status.setText("Implicit expression result is not finite.")
+        visible_equations = self._visible_equation_rows()
+        if not visible_equations:
+            self.status.setText("No visible implicit equations.")
             plotter.render()
             return
         iso = float(self.implicit_iso_spin.value())
         thickness = max(0.0, float(self.implicit_thickness_spin.value()))
         iso_values = [iso] if thickness <= 0 else [iso - thickness / 2.0, iso + thickness / 2.0]
-        grid = self._pyvista_implicit_grid(result, values)
         meshes_added = 0
-        for iso_value in iso_values:
-            if iso_value < float(np.nanmin(finite_values)) or iso_value > float(np.nanmax(finite_values)):
-                continue
-            mesh = grid.contour(isosurfaces=[float(iso_value)], scalars="F")
-            if getattr(mesh, "n_points", 0) <= 0:
-                continue
-            plotter.add_mesh(
-                mesh,
-                color="#2563EB",
-                opacity=1.0,
-                smooth_shading=True,
-                show_edges=True,
-                edge_color="#1E293B",
-                line_width=0.7,
-                ambient=0.28,
-                diffuse=0.78,
-                specular=0.18,
+        first_result = None
+        status_parts = []
+        for row, label, expression in visible_equations:
+            result = evaluate_advanced_implicit(
+                expression,
+                variables,
+                samples=self._implicit_resolution(),
+                angle_unit=self._angle_unit(),
             )
-            meshes_added += 1
+            if first_result is None:
+                first_result = result
+            values = np.where(np.isfinite(result.values), result.values, np.nan)
+            finite_values = values[np.isfinite(values)]
+            if finite_values.size <= 0:
+                continue
+            grid = self._pyvista_implicit_grid(result, values)
+            for iso_value in iso_values:
+                if iso_value < float(np.nanmin(finite_values)) or iso_value > float(np.nanmax(finite_values)):
+                    continue
+                mesh = grid.contour(isosurfaces=[float(iso_value)], scalars="F")
+                if getattr(mesh, "n_points", 0) <= 0:
+                    continue
+                plotter.add_mesh(
+                    mesh,
+                    color=self._equation_rgb_color(row),
+                    opacity=1.0,
+                    smooth_shading=True,
+                    show_edges=True,
+                    edge_color="#1E293B",
+                    line_width=0.7,
+                    ambient=0.28,
+                    diffuse=0.78,
+                    specular=0.18,
+                )
+                meshes_added += 1
+            status_parts.append(f"{label}: F={result.point_value:.4g}, {self._equation_range_text(row)}")
         if meshes_added <= 0:
             self.status.setText("No implicit iso surface in the current x/y/z ranges.")
             plotter.render()
             return
+        result = first_result
         plotter.show_grid(
             xtitle=result.x_name,
             ytitle=result.y_name,
@@ -2225,8 +2228,8 @@ class AdvancedEquationDialog(QDialog):
         self._apply_pyvista_camera()
         plotter.render()
         self.status.setText(
-            f"Implicit: F({result.x_name},{result.y_name},{result.z_name})={result.point_value:.4g}, "
-            f"iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()}"
+            f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()} | "
+            + " | ".join(status_parts)
         )
 
     @staticmethod
