@@ -1404,10 +1404,9 @@ class AdvancedEquationDialog(QDialog):
         if hasattr(self, "implicit_generate_cluster"):
             self.implicit_generate_cluster.setVisible(implicit)
         if hasattr(self, "equation_variable_table"):
-            self.equation_variable_title.setVisible(implicit)
-            self.equation_variable_table.setVisible(implicit)
-            if implicit:
-                self._sync_equation_variable_panel()
+            self.equation_variable_title.setVisible(True)
+            self.equation_variable_table.setVisible(True)
+            self._sync_equation_variable_panel()
         self._sync_equation_range_columns(implicit)
         if hasattr(self, "btn_matplot_engine"):
             self.btn_matplot_engine.setEnabled(enabled and not implicit)
@@ -1558,7 +1557,7 @@ class AdvancedEquationDialog(QDialog):
             QFrame#AdvancedVariablePanel,
             QFrame#AdvancedExamplesPanel {
                 background: rgba(255, 255, 255, 205);
-                border: 1px solid #CBD5E1;
+                border: 1px solid #000000;
                 border-radius: 6px;
             }
             QFrame#AdvancedEquationEditCluster,
@@ -1962,8 +1961,8 @@ class AdvancedEquationDialog(QDialog):
     def _default_equation_domain(self) -> dict:
         defaults: dict[str, dict[str, float]] = {}
         for row in range(self.variable_table.rowCount()):
-            axis = self._variable_name_at(row).strip().lower()
-            if axis not in {"x", "y", "z"} or axis in defaults:
+            axis = self._variable_name_at(row).strip()
+            if not axis.isidentifier() or axis in defaults:
                 continue
             minimum, maximum, _current = self._row_values(row)
             if minimum > maximum:
@@ -2024,7 +2023,10 @@ class AdvancedEquationDialog(QDialog):
         clean: dict[str, dict[str, float]] = {}
         if not isinstance(domain, dict):
             return clean
-        for axis in ("x", "y", "z"):
+        for axis in domain:
+            axis = str(axis or "").strip()
+            if not axis.isidentifier() or axis.startswith("_"):
+                continue
             raw_axis = domain.get(axis)
             if not isinstance(raw_axis, dict):
                 continue
@@ -2053,9 +2055,9 @@ class AdvancedEquationDialog(QDialog):
             return str(value)
 
         if not domain:
-            return "Domain is unrestricted. Click to set x/y/z Min-Max limits."
+            return "Domain is unrestricted. Click to set variable Min-Max limits."
         parts = []
-        for axis in ("x", "y", "z"):
+        for axis in sorted(domain):
             axis_domain = domain.get(axis) or {}
             if axis_domain:
                 minimum = axis_domain.get("min", "-inf")
@@ -2734,11 +2736,8 @@ class AdvancedEquationDialog(QDialog):
     def _sync_equation_variable_panel(self):
         if not hasattr(self, "equation_variable_table") or bool(getattr(self, "_syncing_equation_variable_panel", False)):
             return
-        implicit = self._plot_mode() == "Implicit" if hasattr(self, "equation_type_buttons") else False
-        self.equation_variable_title.setVisible(implicit)
-        self.equation_variable_table.setVisible(implicit)
-        if not implicit:
-            return
+        self.equation_variable_title.setVisible(True)
+        self.equation_variable_table.setVisible(True)
         row = self._current_equation_row()
         if row < 0:
             return
@@ -2750,12 +2749,51 @@ class AdvancedEquationDialog(QDialog):
         self._syncing_equation_variable_panel = True
         try:
             self.equation_variable_table.setRowCount(0)
-            for axis in ("x", "y", "z"):
+            for axis in self._equation_variable_names_for_row(row):
                 axis_domain = dict(defaults.get(axis) or {})
                 axis_domain.update(domain.get(axis) or {})
                 self._add_equation_variable_row(axis, axis_domain)
         finally:
             self._syncing_equation_variable_panel = False
+
+    def _equation_variable_names_for_row(self, row: int) -> list[str]:
+        label_item = self.equation_table.item(row, EQ_COL_NAME)
+        expression_item = self.equation_table.item(row, EQ_COL_EXPRESSION)
+        label = str(label_item.text() if label_item is not None else "")
+        expression = str(expression_item.text() if expression_item is not None else "")
+        names: list[str] = []
+        if self._plot_mode() == "Implicit":
+            names.extend(["x", "y", "z"])
+        for name in self._label_variable_names(label):
+            if name not in names:
+                names.append(name)
+        try:
+            expression_names = expression_variable_names(expression)
+        except Exception:
+            expression_names = []
+        try:
+            aliases = self._equation_aliases(self._equation_entries())
+        except Exception:
+            aliases = set()
+        for name in expression_names:
+            if name not in aliases and name not in names:
+                names.append(name)
+        if not names:
+            names = [variable.name for variable in self._variables()]
+        return [name for name in names if str(name).isidentifier() and not str(name).startswith("_")]
+
+    @staticmethod
+    def _label_variable_names(label: str) -> list[str]:
+        text = str(label or "")
+        if "(" not in text or ")" not in text:
+            return []
+        inside = text.split("(", 1)[1].split(")", 1)[0]
+        names: list[str] = []
+        for part in inside.split(","):
+            name = part.strip()
+            if name.isidentifier() and not name.startswith("_") and name not in names:
+                names.append(name)
+        return names
 
     def _add_equation_variable_row(self, axis: str, axis_domain: dict):
         row = self.equation_variable_table.rowCount()
@@ -2869,8 +2907,8 @@ class AdvancedEquationDialog(QDialog):
         domain: dict[str, dict[str, float | bool]] = {}
         for variable_row in range(self.equation_variable_table.rowCount()):
             name_item = self.equation_variable_table.item(variable_row, VAR_COL_NAME)
-            axis = str(name_item.text() if name_item is not None else "").strip().lower()
-            if axis not in {"x", "y", "z"}:
+            axis = str(name_item.text() if name_item is not None else "").strip()
+            if not axis.isidentifier() or axis.startswith("_"):
                 continue
             minimum, maximum, current = self._equation_variable_row_values(variable_row)
             if minimum > maximum:
@@ -2917,6 +2955,31 @@ class AdvancedEquationDialog(QDialog):
             seen.add(variable.name)
             variables.append(variable)
         return variables
+
+    def _variables_for_equation_domain(self, variables: list[AdvancedVariable], domain: dict) -> list[AdvancedVariable]:
+        clean_domain = self._clean_equation_domain(domain)
+        if not clean_domain:
+            return variables
+        by_name = {variable.name: variable for variable in variables}
+        resolved: dict[str, AdvancedVariable] = dict(by_name)
+        for name, axis_domain in clean_domain.items():
+            base = by_name.get(name) or AdvancedVariable(name=name, minimum=-10.0, maximum=10.0, current=0.0)
+            minimum = float(axis_domain.get("min", base.minimum))
+            maximum = float(axis_domain.get("max", base.maximum))
+            if minimum > maximum:
+                minimum, maximum = maximum, minimum
+            if maximum <= minimum:
+                maximum = minimum + 1.0
+            current = min(max(float(axis_domain.get("current", base.current)), minimum), maximum)
+            resolved[name] = AdvancedVariable(
+                name=name,
+                minimum=minimum,
+                maximum=maximum,
+                current=current,
+                minimum_inclusive=bool(axis_domain.get("min_inclusive", base.minimum_inclusive)),
+                maximum_inclusive=bool(axis_domain.get("max_inclusive", base.maximum_inclusive)),
+            )
+        return list(resolved.values())
 
     def _sweep_name(self, variables: list[AdvancedVariable]) -> str:
         return variables[0].name if variables else ""
@@ -3016,10 +3079,11 @@ class AdvancedEquationDialog(QDialog):
             show_point = self._show_graph_point()
             try:
                 for index, (label, expression) in enumerate(equations):
+                    equation_variables = self._variables_for_equation_domain(variables, self._equation_domain(index))
                     result = evaluate_advanced_plot(
                         expression,
-                        variables,
-                        self._sweep_name(variables),
+                        equation_variables,
+                        self._sweep_name(equation_variables),
                         context_overrides=equation_context,
                         callable_aliases=aliases,
                         angle_unit=angle_unit,
@@ -3089,9 +3153,10 @@ class AdvancedEquationDialog(QDialog):
         skipped_parts = []
         for index, (label, expression) in enumerate(equations):
             try:
+                equation_variables = self._variables_for_equation_domain(variables, self._equation_domain(index))
                 result = evaluate_advanced_surface(
                     expression,
-                    variables,
+                    equation_variables,
                     x_name,
                     y_name,
                     samples=SURFACE_SAMPLE_COUNT,
@@ -3412,9 +3477,10 @@ class AdvancedEquationDialog(QDialog):
         skipped_parts = []
         for index, (label, expression) in enumerate(equations):
             try:
+                equation_variables = self._variables_for_equation_domain(variables, self._equation_domain(index))
                 result = evaluate_advanced_surface(
                     expression,
-                    variables,
+                    equation_variables,
                     x_name,
                     y_name,
                     samples=sample_count,
