@@ -36,6 +36,8 @@ from PyQt6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMenu,
     QMessageBox,
     QPushButton,
@@ -396,6 +398,72 @@ class ButtonSettingsDialog(QDialog):
         }
 
 
+class EquationExamplesDialog(QDialog):
+    def __init__(self, examples: list[tuple[str, str, str]], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Equation Examples")
+        self.setObjectName("EquationExamplesDialog")
+        self.resize(620, 520)
+        self._examples = examples
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(6)
+
+        self.search_edit = QLineEdit()
+        self.search_edit.setObjectName("EquationExampleSearch")
+        self.search_edit.setPlaceholderText("Search examples")
+        self.search_edit.textChanged.connect(self._refresh_examples)
+        layout.addWidget(self.search_edit)
+
+        self.example_list = QListWidget()
+        self.example_list.setObjectName("EquationExampleList")
+        self.example_list.currentItemChanged.connect(lambda _current, _previous: self._sync_preview())
+        self.example_list.itemDoubleClicked.connect(lambda _item: self.accept())
+        layout.addWidget(self.example_list, 1)
+
+        self.preview = QTextEdit()
+        self.preview.setObjectName("EquationExamplePreview")
+        self.preview.setReadOnly(True)
+        self.preview.setFixedHeight(72)
+        layout.addWidget(self.preview)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+        self.use_button = buttons.addButton("Use Example", QDialogButtonBox.ButtonRole.AcceptRole)
+        self.use_button.clicked.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self._refresh_examples()
+
+    def _refresh_examples(self):
+        query = self.search_edit.text().strip().casefold()
+        self.example_list.clear()
+        for category, label, expression in self._examples:
+            haystack = f"{category} {label} {expression}".casefold()
+            if query and query not in haystack:
+                continue
+            item = QListWidgetItem(f"{category} | {label}    {expression}")
+            item.setData(Qt.ItemDataRole.UserRole, (label, expression))
+            self.example_list.addItem(item)
+        if self.example_list.count() > 0:
+            self.example_list.setCurrentRow(0)
+        self._sync_preview()
+
+    def _sync_preview(self):
+        label, expression = self.selected_example()
+        self.preview.setPlainText(f"{label}\n{expression}" if expression else "")
+        self.use_button.setEnabled(bool(expression))
+
+    def selected_example(self) -> tuple[str, str]:
+        item = self.example_list.currentItem()
+        if item is None:
+            return "", ""
+        value = item.data(Qt.ItemDataRole.UserRole)
+        if isinstance(value, tuple) and len(value) == 2:
+            return str(value[0]), str(value[1])
+        return "", ""
+
+
 class AdvancedEquationDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
@@ -442,6 +510,11 @@ class AdvancedEquationDialog(QDialog):
         top_layout.setContentsMargins(5, 4, 5, 5)
         top_layout.setSpacing(4)
         top_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.right_column_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.right_column_splitter.setObjectName("AdvancedRightColumnSplitter")
+        self.right_column_splitter.setChildrenCollapsible(False)
+        self.right_column_splitter.setHandleWidth(7)
+        top_layout.addWidget(self.right_column_splitter, 1)
 
         equation_row = QVBoxLayout()
         equation_row.setContentsMargins(0, 0, 0, 0)
@@ -499,6 +572,12 @@ class AdvancedEquationDialog(QDialog):
 
         self._add_equation_row("F(x)", "sin(x)")
 
+        variable_panel = QFrame()
+        variable_panel.setObjectName("AdvancedVariablePanel")
+        variable_layout = QVBoxLayout(variable_panel)
+        variable_layout.setContentsMargins(0, 0, 0, 0)
+        variable_layout.setSpacing(4)
+
         self.variable_table = QTableWidget(0, 6)
         self.variable_table.setObjectName("AdvancedVariableTable")
         self.variable_table.setHorizontalHeaderLabels(["Variable", "Min", "Max", "Value", "Prec", "Slider"])
@@ -519,10 +598,9 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setColumnWidth(4, 45)
         self.variable_table.setColumnWidth(5, 105)
         self.variable_table.setMinimumHeight(90)
-        self.variable_table.setMaximumHeight(150)
-        self.variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.variable_table.itemChanged.connect(self._on_variable_name_changed)
-        top_layout.addWidget(self.variable_table, 0)
+        variable_layout.addWidget(self.variable_table, 1)
 
         controls = QHBoxLayout()
         controls.setSpacing(5)
@@ -545,11 +623,24 @@ class AdvancedEquationDialog(QDialog):
         controls.addWidget(self.btn_add)
         controls.addWidget(self.btn_remove)
         controls.addStretch(1)
-        top_layout.addLayout(controls)
+        variable_layout.addLayout(controls)
         self.implicit_controls = self._build_implicit_controls()
-        top_layout.addWidget(self.implicit_controls)
+        variable_layout.addWidget(self.implicit_controls)
 
         self._build_graph_view_cluster()
+
+        examples_panel = QFrame()
+        examples_panel.setObjectName("AdvancedExamplesPanel")
+        examples_layout = QVBoxLayout(examples_panel)
+        examples_layout.setContentsMargins(0, 0, 0, 0)
+        examples_layout.setSpacing(5)
+        examples_layout.addStretch(1)
+        self.btn_examples_library = QPushButton("Examples")
+        self.btn_examples_library.setObjectName("ToolWarmButton")
+        self.btn_examples_library.setProperty("buttonStyleId", "ExamplesLibraryButton")
+        self.btn_examples_library.setFixedSize(90, 25)
+        self.btn_examples_library.clicked.connect(self._show_equation_examples)
+        examples_layout.addWidget(self.btn_examples_library, 0, Qt.AlignmentFlag.AlignRight)
 
         self.help_box = QTextEdit()
         self.help_box.setObjectName("AdvancedHelpBox")
@@ -570,7 +661,12 @@ class AdvancedEquationDialog(QDialog):
         graph_help_block.setContentsMargins(0, 0, 0, 0)
         graph_help_block.setSpacing(0)
         graph_help_block.addWidget(self.help_box)
-        top_layout.addLayout(graph_help_block)
+        examples_layout.addLayout(graph_help_block)
+        self.right_column_splitter.addWidget(variable_panel)
+        self.right_column_splitter.addWidget(examples_panel)
+        self.right_column_splitter.setStretchFactor(0, 1)
+        self.right_column_splitter.setStretchFactor(1, 0)
+        self.right_column_splitter.setSizes([360, 210])
 
         plot_panel = QFrame()
         plot_panel.setObjectName("AdvancedPlotPanel")
@@ -1863,6 +1959,77 @@ class AdvancedEquationDialog(QDialog):
         self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))
         self._schedule_redraw()
         self.status.setText("New Advanced setup.")
+
+    def _show_equation_examples(self):
+        dialog = EquationExamplesDialog(self._equation_example_library(), self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        label, expression = dialog.selected_example()
+        if not expression:
+            return
+        row = self.equation_table.currentRow()
+        if row < 0:
+            row = 0 if self.equation_table.rowCount() else self._add_equation_row(label, expression)
+        name_item = self.equation_table.item(row, EQ_COL_NAME)
+        expression_item = self.equation_table.item(row, EQ_COL_EXPRESSION)
+        if name_item is not None:
+            name_item.setText(label)
+        if expression_item is not None:
+            expression_item.setText(expression)
+        self._detect_variables()
+        self._schedule_redraw()
+        self.status.setText(f"Example loaded: {label}")
+
+    @staticmethod
+    def _equation_example_library() -> list[tuple[str, str, str]]:
+        examples: list[tuple[str, str, str]] = [
+            ("TPMS", "Gyroid(x,y,z)", "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)"),
+            ("TPMS", "Schwarz P(x,y,z)", "cos(x)+cos(y)+cos(z)"),
+            ("TPMS", "Diamond(x,y,z)", "sin(x)*sin(y)*sin(z)+sin(x)*cos(y)*cos(z)+cos(x)*sin(y)*cos(z)+cos(x)*cos(y)*sin(z)"),
+            ("Surface", "Ripples(x,y)", "sin(sqrt(x*x+y*y))/(sqrt(x*x+y*y)+1)"),
+            ("Surface", "Saddle(x,y)", "(x*x-y*y)/25"),
+            ("Surface", "Gaussian(x,y)", "exp(-0.08*(x*x+y*y))"),
+        ]
+        unary_templates = (
+            "sin({v})",
+            "cos({v})",
+            "tan({v})",
+            "exp(-0.15*{v}*{v})",
+            "log(abs({v})+1)",
+            "sqrt(abs({v})+1)",
+            "abs({v})",
+            "{v}^2",
+            "{v}^3-3*{v}",
+        )
+        binary_templates = (
+            "sin({a})*cos({b})",
+            "cos({a})+sin({b})",
+            "exp(-0.05*({a}*{a}+{b}*{b}))",
+            "sin(sqrt({a}*{a}+{b}*{b}))",
+            "where({a}*{a}+{b}*{b}<25, 1, 0)",
+            "({a}*{a}-{b}*{b})/25",
+            "sin({a}+{b})+0.35*cos(2*{a}-{b})",
+        )
+        variables = ("x", "y", "z", "t", "u", "v", "theta", "phi")
+        for variable in variables:
+            for index, template in enumerate(unary_templates, start=1):
+                expression = template.format(v=variable)
+                examples.append(("1D", f"F{index}_{variable}", expression))
+        for left in variables:
+            for right in variables:
+                if left == right:
+                    continue
+                for index, template in enumerate(binary_templates, start=1):
+                    expression = template.format(a=left, b=right)
+                    examples.append(("2D", f"F{index}_{left}_{right}", expression))
+        families = ("sin", "cos")
+        for harmonic in range(1, 41):
+            for phase in range(0, 25):
+                phase_value = phase / 10.0
+                for family in families:
+                    examples.append(("Generated", f"{family}_{harmonic}_{phase}", f"{family}({harmonic}*x+{phase_value:.1f})*cos(y/{harmonic + 1})"))
+                    examples.append(("Generated", f"blend_{family}_{harmonic}_{phase}", f"0.5*{family}({harmonic}*x)+0.5*cos({harmonic}*y+{phase_value:.1f})"))
+        return examples
 
     def _advanced_example_payload(self, equation_type: str) -> dict:
         name = str(equation_type or "Explicit")
