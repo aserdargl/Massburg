@@ -80,6 +80,14 @@ EQ_COL_COLOR = 5
 EQ_COL_VISIBLE = 6
 EQ_COL_NAME = 7
 EQ_COL_EXPRESSION = 8
+EQ_COLORED_COLUMNS = {
+    EQ_COL_MIN_INCLUSIVE,
+    EQ_COL_MAX_INCLUSIVE,
+    EQ_COL_COLOR,
+    EQ_COL_VISIBLE,
+    EQ_COL_NAME,
+    EQ_COL_EXPRESSION,
+}
 
 
 class AdvancedEquationDelegate(QStyledItemDelegate):
@@ -87,6 +95,10 @@ class AdvancedEquationDelegate(QStyledItemDelegate):
         option = QStyleOptionViewItem(option)
         option.state &= ~QStyle.StateFlag.State_Selected
         option.state &= ~QStyle.StateFlag.State_HasFocus
+        background = index.data(Qt.ItemDataRole.BackgroundRole)
+        if isinstance(background, QBrush):
+            painter.fillRect(option.rect, background)
+            option.backgroundBrush = background
         super().paint(painter, option, index)
 
     def createEditor(self, parent, option, index):
@@ -1266,24 +1278,16 @@ class AdvancedEquationDialog(QDialog):
         row_background = QColor(accent)
         row_background.setAlpha(max(0, min(255, accent.alpha())))
         plain_background = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")
-        colored_columns = {
-            EQ_COL_MIN_INCLUSIVE,
-            EQ_COL_MAX_INCLUSIVE,
-            EQ_COL_COLOR,
-            EQ_COL_VISIBLE,
-            EQ_COL_NAME,
-            EQ_COL_EXPRESSION,
-        }
+        row_fill = self._blend_table_color(row_background, plain_background)
         for column in range(self.equation_table.columnCount()):
             item = self.equation_table.item(row, column)
             if item is None:
                 continue
-            background = row_background if column in colored_columns else plain_background
+            background = row_fill if column in EQ_COLORED_COLUMNS else plain_background
             item.setBackground(QBrush(background))
             item.setForeground(QBrush(QColor("#111827")))
         color_item = self.equation_table.item(row, EQ_COL_COLOR)
         if color_item is not None:
-            color_item.setBackground(QBrush(accent))
             color_item.setForeground(QBrush(accent_opaque))
         for column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MAX_INCLUSIVE):
             item = self.equation_table.item(row, column)
@@ -1382,6 +1386,17 @@ class AdvancedEquationDialog(QDialog):
     def _equation_matplotlib_rgba(self, row: int) -> tuple[float, float, float, float]:
         color = self._equation_plot_qcolor(row)
         return (color.redF(), color.greenF(), color.blueF(), color.alphaF())
+
+    @staticmethod
+    def _blend_table_color(color: QColor, base: QColor) -> QColor:
+        alpha = max(0.0, min(1.0, color.alphaF()))
+        blended = QColor(
+            round(color.red() * alpha + base.red() * (1.0 - alpha)),
+            round(color.green() * alpha + base.green() * (1.0 - alpha)),
+            round(color.blue() * alpha + base.blue() * (1.0 - alpha)),
+        )
+        blended.setAlpha(255)
+        return blended
 
     def _equation_precision_at(self, row: int) -> NoWheelSpinBox | None:
         widget = self.equation_table.cellWidget(row, EQ_COL_PRECISION)
