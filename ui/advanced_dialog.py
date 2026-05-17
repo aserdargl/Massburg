@@ -548,6 +548,9 @@ class AdvancedEquationDialog(QDialog):
         self.setMinimumSize(900, 520)
         self._syncing_controls = False
         self._preserve_plot_view_on_redraw = False
+        self._applying_state_payload = False
+        self._active_equation_type = "Explicit"
+        self._session_equation_states: dict[str, dict] = {}
         self._button_styles = self._load_button_styles()
         self._matplot_view_elev = 26
         self._matplot_view_azim = -55
@@ -557,6 +560,7 @@ class AdvancedEquationDialog(QDialog):
         self._register_button_settings_targets()
         self._apply_button_settings()
         self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))
+        self._active_equation_type = "Explicit"
         self._schedule_redraw()
 
     def _disable_button_default_activation(self):
@@ -1267,15 +1271,41 @@ class AdvancedEquationDialog(QDialog):
     def _set_equation_type(self, name: str, *, schedule: bool = True, load_example: bool = False):
         if name not in getattr(self, "equation_type_buttons", {}):
             name = "Explicit"
-        button = self.equation_type_buttons[name]
-        button.setChecked(True)
         if load_example:
-            self._apply_advanced_state_payload(self._advanced_example_payload(name))
-            self.status.setText(f"{name} example loaded.")
+            previous_name = str(getattr(self, "_active_equation_type", "Explicit") or "Explicit")
+            if previous_name != name and not bool(getattr(self, "_applying_state_payload", False)):
+                self._remember_session_equation_state(previous_name)
+            self._select_equation_type_button(name)
+            payload = self._session_equation_states.get(name)
+            if payload is None:
+                payload = self._advanced_example_payload(name)
+                self.status.setText(f"{name} example loaded.")
+            else:
+                self.status.setText(f"{name} session restored.")
+            self._apply_advanced_state_payload(payload)
+            self._active_equation_type = name
             return
+        self._select_equation_type_button(name)
+        self._active_equation_type = name
         self._sync_graph_toolbar_state()
         if schedule:
             self._schedule_redraw()
+
+    def _select_equation_type_button(self, name: str):
+        if name not in getattr(self, "equation_type_buttons", {}):
+            name = "Explicit"
+        self.equation_type_buttons[name].setChecked(True)
+
+    def _remember_session_equation_state(self, name: str | None = None):
+        if bool(getattr(self, "_applying_state_payload", False)):
+            return
+        state_name = str(name or getattr(self, "_active_equation_type", "Explicit") or "Explicit")
+        if state_name not in getattr(self, "equation_type_buttons", {}):
+            return
+        payload = self._advanced_state_payload()
+        payload["equation_type"] = state_name
+        payload["plot_mode"] = "Implicit" if state_name == "Implicit" else ("3D" if self.btn_mode_3d.isChecked() else "2D")
+        self._session_equation_states[state_name] = payload
 
     def _on_pyvista_engine_clicked(self, checked: bool):
         self._schedule_redraw()
@@ -2134,7 +2164,9 @@ class AdvancedEquationDialog(QDialog):
         self.status.setText(f"Advanced opened: {path.name}")
 
     def _new_advanced_state(self):
+        self._session_equation_states.clear()
         self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))
+        self._active_equation_type = "Explicit"
         self._schedule_redraw()
         self.status.setText("New Advanced setup.")
 
@@ -2231,99 +2263,104 @@ class AdvancedEquationDialog(QDialog):
         }
 
     def _apply_advanced_state_payload(self, payload: dict):
+        previous_applying = bool(getattr(self, "_applying_state_payload", False))
+        self._applying_state_payload = True
         equations = payload.get("equations") if isinstance(payload.get("equations"), list) else []
         variables = payload.get("variables") if isinstance(payload.get("variables"), list) else []
-        self.equation_table.setRowCount(0)
-        for index, equation in enumerate(equations or [{"label": "F(x)", "expression": "sin(x)"}]):
-            if not isinstance(equation, dict):
-                continue
-            row = self._add_equation_row(str(equation.get("label") or "F(x)"), str(equation.get("expression") or "0"))
-            range_precision = self._equation_precision_at(row)
-            if range_precision is not None:
-                range_precision.setValue(max(0, min(12, int(equation.get("range_precision", 0) or 0))))
-            range_minimum = self._equation_range_spin_at(row, EQ_COL_MIN)
-            range_maximum = self._equation_range_spin_at(row, EQ_COL_MAX)
+        try:
+            self.equation_table.setRowCount(0)
+            for index, equation in enumerate(equations or [{"label": "F(x)", "expression": "sin(x)"}]):
+                if not isinstance(equation, dict):
+                    continue
+                row = self._add_equation_row(str(equation.get("label") or "F(x)"), str(equation.get("expression") or "0"))
+                range_precision = self._equation_precision_at(row)
+                if range_precision is not None:
+                    range_precision.setValue(max(0, min(12, int(equation.get("range_precision", 0) or 0))))
+                range_minimum = self._equation_range_spin_at(row, EQ_COL_MIN)
+                range_maximum = self._equation_range_spin_at(row, EQ_COL_MAX)
+                try:
+                    if range_minimum is not None:
+                        range_minimum.setValue(float(equation.get("range_min", -10.0)))
+                    if range_maximum is not None:
+                        range_maximum.setValue(float(equation.get("range_max", 10.0)))
+                except (TypeError, ValueError):
+                    pass
+                minimum_bound_item = self.equation_table.item(row, EQ_COL_MIN_INCLUSIVE)
+                if minimum_bound_item is not None:
+                    self._set_equation_bound_item_state(minimum_bound_item, bool(equation.get("range_min_inclusive", True)), lower=True)
+                maximum_bound_item = self.equation_table.item(row, EQ_COL_MAX_INCLUSIVE)
+                if maximum_bound_item is not None:
+                    self._set_equation_bound_item_state(maximum_bound_item, bool(equation.get("range_max_inclusive", True)), lower=False)
+                color = str(equation.get("color") or ADVANCED_EQUATION_COLORS[index % len(ADVANCED_EQUATION_COLORS)])
+                name_item = self.equation_table.item(row, EQ_COL_NAME)
+                if name_item is not None:
+                    name_item.setData(EQ_ROLE_COLOR, color)
+                self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})
+                self._set_equation_row_visible(row, bool(equation.get("visible", True)))
+                self._apply_equation_row_color(row, color)
+            if self.equation_table.rowCount() <= 0:
+                self._add_equation_row("F(x)", "sin(x)")
+
+            self.variable_table.setRowCount(0)
+            for variable in variables or [{"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0}]:
+                if not isinstance(variable, dict):
+                    continue
+                try:
+                    row = self.variable_table.rowCount()
+                    self._add_variable_row(
+                        str(variable.get("name") or f"x{row}"),
+                        float(variable.get("minimum", -10.0)),
+                        float(variable.get("maximum", 10.0)),
+                        float(variable.get("current", 0.0)),
+                    )
+                except (TypeError, ValueError):
+                    continue
+            if self.variable_table.rowCount() <= 0:
+                self._add_variable_row("x", -10.0, 10.0, 0.0)
+
+            angle_unit = str(payload.get("angle_unit") or "radian")
+            if angle_unit == "degree":
+                self.btn_angle_degree.setChecked(True)
+            elif angle_unit == "gradian":
+                self.btn_angle_gradian.setChecked(True)
+            else:
+                self.btn_angle_radian.setChecked(True)
+            plot_mode = str(payload.get("plot_mode") or "2D")
+            if plot_mode == "3D":
+                self.btn_mode_3d.setChecked(True)
+            else:
+                self.btn_mode_2d.setChecked(True)
+            equation_type = str(payload.get("equation_type") or ("Implicit" if plot_mode == "Implicit" else "Explicit"))
+            self._set_equation_type(equation_type, schedule=False)
+            use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))
+            self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
+            self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
+            self.btn_show_point.setChecked(bool(payload.get("show_point", True)))
             try:
-                if range_minimum is not None:
-                    range_minimum.setValue(float(equation.get("range_min", -10.0)))
-                if range_maximum is not None:
-                    range_maximum.setValue(float(equation.get("range_max", 10.0)))
+                self.global_precision_stepper.setValue(max(0, min(12, int(payload.get("precision", 0) or 0))))
+            except (TypeError, ValueError):
+                self.global_precision_stepper.setValue(0)
+            implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}
+            try:
+                self.implicit_iso_spin.setValue(float(implicit.get("iso", 0.0)))
+                self.implicit_thickness_spin.setValue(max(0.0, float(implicit.get("thickness", 0.0))))
             except (TypeError, ValueError):
                 pass
-            minimum_bound_item = self.equation_table.item(row, EQ_COL_MIN_INCLUSIVE)
-            if minimum_bound_item is not None:
-                self._set_equation_bound_item_state(minimum_bound_item, bool(equation.get("range_min_inclusive", True)), lower=True)
-            maximum_bound_item = self.equation_table.item(row, EQ_COL_MAX_INCLUSIVE)
-            if maximum_bound_item is not None:
-                self._set_equation_bound_item_state(maximum_bound_item, bool(equation.get("range_max_inclusive", True)), lower=False)
-            color = str(equation.get("color") or ADVANCED_EQUATION_COLORS[index % len(ADVANCED_EQUATION_COLORS)])
-            name_item = self.equation_table.item(row, EQ_COL_NAME)
-            if name_item is not None:
-                name_item.setData(EQ_ROLE_COLOR, color)
-            self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})
-            self._set_equation_row_visible(row, bool(equation.get("visible", True)))
-            self._apply_equation_row_color(row, color)
-        if self.equation_table.rowCount() <= 0:
-            self._add_equation_row("F(x)", "sin(x)")
-
-        self.variable_table.setRowCount(0)
-        for variable in variables or [{"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0}]:
-            if not isinstance(variable, dict):
-                continue
             try:
-                row = self.variable_table.rowCount()
-                self._add_variable_row(
-                    str(variable.get("name") or f"x{row}"),
-                    float(variable.get("minimum", -10.0)),
-                    float(variable.get("maximum", 10.0)),
-                    float(variable.get("current", 0.0)),
-                )
+                resolution = int(implicit.get("resolution", IMPLICIT_RESOLUTION_PRESETS["Med"]))
             except (TypeError, ValueError):
-                continue
-        if self.variable_table.rowCount() <= 0:
-            self._add_variable_row("x", -10.0, 10.0, 0.0)
-
-        angle_unit = str(payload.get("angle_unit") or "radian")
-        if angle_unit == "degree":
-            self.btn_angle_degree.setChecked(True)
-        elif angle_unit == "gradian":
-            self.btn_angle_gradian.setChecked(True)
-        else:
-            self.btn_angle_radian.setChecked(True)
-        plot_mode = str(payload.get("plot_mode") or "2D")
-        if plot_mode == "3D":
-            self.btn_mode_3d.setChecked(True)
-        else:
-            self.btn_mode_2d.setChecked(True)
-        equation_type = str(payload.get("equation_type") or ("Implicit" if plot_mode == "Implicit" else "Explicit"))
-        self._set_equation_type(equation_type, schedule=False)
-        use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))
-        self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
-        self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
-        self.btn_show_point.setChecked(bool(payload.get("show_point", True)))
-        try:
-            self.global_precision_stepper.setValue(max(0, min(12, int(payload.get("precision", 0) or 0))))
-        except (TypeError, ValueError):
-            self.global_precision_stepper.setValue(0)
-        implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}
-        try:
-            self.implicit_iso_spin.setValue(float(implicit.get("iso", 0.0)))
-            self.implicit_thickness_spin.setValue(max(0.0, float(implicit.get("thickness", 0.0))))
-        except (TypeError, ValueError):
-            pass
-        try:
-            resolution = int(implicit.get("resolution", IMPLICIT_RESOLUTION_PRESETS["Med"]))
-        except (TypeError, ValueError):
-            resolution = IMPLICIT_RESOLUTION_PRESETS["Med"]
-        closest_label = min(IMPLICIT_RESOLUTION_PRESETS, key=lambda label: abs(IMPLICIT_RESOLUTION_PRESETS[label] - resolution))
-        self.implicit_resolution_buttons[closest_label].setChecked(True)
-        camera = payload.get("camera") if isinstance(payload.get("camera"), dict) else {}
-        try:
-            self._matplot_view_elev = float(camera.get("elev", self._matplot_view_elev))
-            self._matplot_view_azim = float(camera.get("azim", self._matplot_view_azim))
-        except (TypeError, ValueError):
-            pass
-        self._sync_graph_toolbar_state()
+                resolution = IMPLICIT_RESOLUTION_PRESETS["Med"]
+            closest_label = min(IMPLICIT_RESOLUTION_PRESETS, key=lambda label: abs(IMPLICIT_RESOLUTION_PRESETS[label] - resolution))
+            self.implicit_resolution_buttons[closest_label].setChecked(True)
+            camera = payload.get("camera") if isinstance(payload.get("camera"), dict) else {}
+            try:
+                self._matplot_view_elev = float(camera.get("elev", self._matplot_view_elev))
+                self._matplot_view_azim = float(camera.get("azim", self._matplot_view_azim))
+            except (TypeError, ValueError):
+                pass
+            self._sync_graph_toolbar_state()
+        finally:
+            self._applying_state_payload = previous_applying
 
     def _make_spin(self, value: float, callback) -> CompactDoubleButtonStepper:
         spin = CompactDoubleButtonStepper(-1.0e12, 1.0e12, float(value))

@@ -259,7 +259,16 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("ADVANCED_EXAMPLE_DEFAULTS = {", source)
         self.assertIn("def _advanced_example_payload(self, equation_type: str) -> dict:", source)
         self.assertIn("load_example: bool = False", source)
-        self.assertIn("self._apply_advanced_state_payload(self._advanced_example_payload(name))", source)
+        self.assertIn("self._session_equation_states: dict[str, dict] = {}", source)
+        self.assertIn('self._active_equation_type = "Explicit"', source)
+        self.assertIn("def _remember_session_equation_state(self, name: str | None = None):", source)
+        self.assertIn("self._remember_session_equation_state(previous_name)", source)
+        self.assertIn("payload = self._session_equation_states.get(name)", source)
+        self.assertIn("payload = self._advanced_example_payload(name)", source)
+        self.assertIn("self._session_equation_states[state_name] = payload", source)
+        self.assertIn("self._applying_state_payload = True", source)
+        self.assertIn("self._applying_state_payload = previous_applying", source)
+        self.assertIn("self._session_equation_states.clear()", source)
         self.assertIn('self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))', source)
         self.assertIn("self._disable_button_default_activation()", source)
         self.assertIn("def _disable_button_default_activation(self):", source)
@@ -270,7 +279,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("focus.clearFocus()", source)
         self.assertNotIn("self._load_saved_advanced_state()", source)
         self.assertNotIn("def _load_saved_advanced_state", source)
-        self.assertIn('if plot_mode == "3D":\n            self.btn_mode_3d.setChecked(True)\n        else:\n            self.btn_mode_2d.setChecked(True)', source)
+        self.assertIn('if plot_mode == "3D":\n                self.btn_mode_3d.setChecked(True)\n            else:\n                self.btn_mode_2d.setChecked(True)', source)
         for example_type in (
             '"Explicit"',
             '"Implicit"',
