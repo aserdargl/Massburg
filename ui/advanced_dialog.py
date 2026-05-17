@@ -185,6 +185,13 @@ EQ_COLORED_COLUMNS = {
     EQ_COL_NAME,
     EQ_COL_EXPRESSION,
 }
+VAR_COL_NAME = 0
+VAR_COL_MIN_INCLUSIVE = 1
+VAR_COL_MIN = 2
+VAR_COL_MAX = 3
+VAR_COL_MAX_INCLUSIVE = 4
+VAR_COL_VALUE = 5
+VAR_COL_SLIDER = 6
 
 
 class AdvancedEquationDelegate(QStyledItemDelegate):
@@ -684,9 +691,9 @@ class AdvancedEquationDialog(QDialog):
         variable_layout.setContentsMargins(5, 5, 5, 5)
         variable_layout.setSpacing(5)
 
-        self.variable_table = QTableWidget(0, 5)
+        self.variable_table = QTableWidget(0, 7)
         self.variable_table.setObjectName("AdvancedVariableTable")
-        self.variable_table.setHorizontalHeaderLabels(["Variable", "Min", "Max", "Value", "Slider"])
+        self.variable_table.setHorizontalHeaderLabels(["Variable", "[", "Min", "Max", "]", "Value", "Slider"])
         self.variable_table.verticalHeader().hide()
         self.variable_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.variable_table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
@@ -694,14 +701,17 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.horizontalHeader().setMinimumSectionSize(28)
         for column in range(self.variable_table.columnCount()):
             self.variable_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
-        self.variable_table.setColumnWidth(0, 65)
-        self.variable_table.setColumnWidth(1, 55)
-        self.variable_table.setColumnWidth(2, 55)
-        self.variable_table.setColumnWidth(3, 55)
-        self.variable_table.setColumnWidth(4, 105)
+        self.variable_table.setColumnWidth(VAR_COL_NAME, 65)
+        self.variable_table.setColumnWidth(VAR_COL_MIN_INCLUSIVE, 14)
+        self.variable_table.setColumnWidth(VAR_COL_MIN, 55)
+        self.variable_table.setColumnWidth(VAR_COL_MAX, 55)
+        self.variable_table.setColumnWidth(VAR_COL_MAX_INCLUSIVE, 14)
+        self.variable_table.setColumnWidth(VAR_COL_VALUE, 55)
+        self.variable_table.setColumnWidth(VAR_COL_SLIDER, 105)
         self.variable_table.setMinimumHeight(90)
         self.variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.variable_table.itemChanged.connect(self._on_variable_name_changed)
+        self.variable_table.itemClicked.connect(self._on_variable_item_clicked)
         variable_layout.addWidget(self.variable_table, 1)
 
         controls = QHBoxLayout()
@@ -1688,21 +1698,31 @@ class AdvancedEquationDialog(QDialog):
             """
         )
 
-    def _add_variable_row(self, name: str, minimum: float, maximum: float, current: float):
+    def _add_variable_row(
+        self,
+        name: str,
+        minimum: float,
+        maximum: float,
+        current: float,
+        min_inclusive: bool = True,
+        max_inclusive: bool = True,
+    ):
         row = self.variable_table.rowCount()
         self.variable_table.insertRow(row)
         item = QTableWidgetItem(name)
         item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.variable_table.setItem(row, 0, item)
-        self.variable_table.setCellWidget(row, 1, self._make_spin(minimum, partial(self._on_range_changed, row)))
-        self.variable_table.setCellWidget(row, 2, self._make_spin(maximum, partial(self._on_range_changed, row)))
-        self.variable_table.setCellWidget(row, 3, self._make_spin(current, partial(self._on_current_changed, row)))
+        self.variable_table.setItem(row, VAR_COL_NAME, item)
+        self.variable_table.setItem(row, VAR_COL_MIN_INCLUSIVE, self._make_equation_bound_item(min_inclusive, lower=True))
+        self.variable_table.setCellWidget(row, VAR_COL_MIN, self._make_spin(minimum, partial(self._on_range_changed, row)))
+        self.variable_table.setCellWidget(row, VAR_COL_MAX, self._make_spin(maximum, partial(self._on_range_changed, row)))
+        self.variable_table.setItem(row, VAR_COL_MAX_INCLUSIVE, self._make_equation_bound_item(max_inclusive, lower=False))
+        self.variable_table.setCellWidget(row, VAR_COL_VALUE, self._make_spin(current, partial(self._on_current_changed, row)))
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setRange(0, SLIDER_STEPS)
         slider.setTracking(False)
         slider.sliderMoved.connect(partial(self._on_slider_moved, row))
         slider.valueChanged.connect(partial(self._on_slider_changed, row))
-        self.variable_table.setCellWidget(row, 4, slider)
+        self.variable_table.setCellWidget(row, VAR_COL_SLIDER, slider)
         self.variable_table.setRowHeight(row, ADVANCED_STEPPER_HEIGHT)
         self._sync_slider_from_current(row)
         self._schedule_redraw()
@@ -1932,6 +1952,10 @@ class AdvancedEquationDialog(QDialog):
         lower = item.column() == EQ_COL_MIN_INCLUSIVE
         self._set_equation_bound_item_state(item, not bool(item.data(Qt.ItemDataRole.UserRole)), lower=lower)
 
+    def _toggle_variable_bound_item(self, item: QTableWidgetItem):
+        lower = item.column() == VAR_COL_MIN_INCLUSIVE
+        self._set_equation_bound_item_state(item, not bool(item.data(Qt.ItemDataRole.UserRole)), lower=lower)
+
     def _set_equation_row_visible(self, row: int, visible: bool):
         name_item = self.equation_table.item(row, EQ_COL_NAME)
         if name_item is not None:
@@ -2110,13 +2134,15 @@ class AdvancedEquationDialog(QDialog):
             )
         variables = []
         for row in range(self.variable_table.rowCount()):
-            name_item = self.variable_table.item(row, 0)
+            name_item = self.variable_table.item(row, VAR_COL_NAME)
             minimum, maximum, current = self._row_values(row)
             variables.append(
                 {
                     "name": str(name_item.text() if name_item is not None else f"x{row}").strip() or f"x{row}",
                     "minimum": minimum,
                     "maximum": maximum,
+                    "min_inclusive": self._variable_bound_inclusive(row, VAR_COL_MIN_INCLUSIVE),
+                    "max_inclusive": self._variable_bound_inclusive(row, VAR_COL_MAX_INCLUSIVE),
                     "current": current,
                 }
             )
@@ -2340,6 +2366,8 @@ class AdvancedEquationDialog(QDialog):
                         float(variable.get("minimum", -10.0)),
                         float(variable.get("maximum", 10.0)),
                         float(variable.get("current", 0.0)),
+                        bool(variable.get("min_inclusive", True)),
+                        bool(variable.get("max_inclusive", True)),
                     )
                 except (TypeError, ValueError):
                     continue
@@ -2425,7 +2453,7 @@ class AdvancedEquationDialog(QDialog):
         else:
             variable_rows = 0
         for row in range(variable_rows):
-            for column in (1, 2, 3):
+            for column in (VAR_COL_MIN, VAR_COL_MAX, VAR_COL_VALUE):
                 spin = self._spin_at(row, column)
                 if spin is not None:
                     steppers.append(spin)
@@ -2448,7 +2476,7 @@ class AdvancedEquationDialog(QDialog):
         return plotter_stepper_style_sheet(selector)
 
     def _variable_name_at(self, row: int) -> str:
-        item = self.variable_table.item(row, 0)
+        item = self.variable_table.item(row, VAR_COL_NAME)
         return str(item.text() if item is not None else "").strip()
 
     def _spin_at(self, row: int, column: int) -> CompactDoubleButtonStepper | None:
@@ -2456,17 +2484,21 @@ class AdvancedEquationDialog(QDialog):
         return widget if isinstance(widget, CompactDoubleButtonStepper) else None
 
     def _slider_at(self, row: int) -> QSlider | None:
-        widget = self.variable_table.cellWidget(row, 4)
+        widget = self.variable_table.cellWidget(row, VAR_COL_SLIDER)
         return widget if isinstance(widget, QSlider) else None
 
+    def _variable_bound_inclusive(self, row: int, column: int) -> bool:
+        item = self.variable_table.item(row, column)
+        return item is None or bool(item.data(Qt.ItemDataRole.UserRole))
+
     def _row_values(self, row: int) -> tuple[float, float, float]:
-        minimum = self._spin_at(row, 1).value()
-        maximum = self._spin_at(row, 2).value()
-        current = self._spin_at(row, 3).value()
+        minimum = self._spin_at(row, VAR_COL_MIN).value()
+        maximum = self._spin_at(row, VAR_COL_MAX).value()
+        current = self._spin_at(row, VAR_COL_VALUE).value()
         return minimum, maximum, current
 
     def _set_current_value(self, row: int, value: float):
-        spin = self._spin_at(row, 3)
+        spin = self._spin_at(row, VAR_COL_VALUE)
         if spin is not None:
             spin.setValue(float(value))
 
@@ -2523,7 +2555,12 @@ class AdvancedEquationDialog(QDialog):
         return bool(button is None or button.isChecked())
 
     def _on_variable_name_changed(self, item: QTableWidgetItem):
-        if item.column() == 0:
+        if item.column() == VAR_COL_NAME:
+            self._schedule_redraw()
+
+    def _on_variable_item_clicked(self, item: QTableWidgetItem):
+        if item.column() in (VAR_COL_MIN_INCLUSIVE, VAR_COL_MAX_INCLUSIVE):
+            self._toggle_variable_bound_item(item)
             self._schedule_redraw()
 
     def _variables(self) -> list[AdvancedVariable]:
@@ -2532,9 +2569,11 @@ class AdvancedEquationDialog(QDialog):
         for row in range(self.variable_table.rowCount()):
             raw = {
                 "name": self._variable_name_at(row),
-                "minimum": self._spin_at(row, 1).value(),
-                "maximum": self._spin_at(row, 2).value(),
-                "current": self._spin_at(row, 3).value(),
+                "minimum": self._spin_at(row, VAR_COL_MIN).value(),
+                "maximum": self._spin_at(row, VAR_COL_MAX).value(),
+                "current": self._spin_at(row, VAR_COL_VALUE).value(),
+                "min_inclusive": self._variable_bound_inclusive(row, VAR_COL_MIN_INCLUSIVE),
+                "max_inclusive": self._variable_bound_inclusive(row, VAR_COL_MAX_INCLUSIVE),
             }
             variable = clean_advanced_variable(raw)
             if variable.name in seen:
@@ -2904,7 +2943,14 @@ class AdvancedEquationDialog(QDialog):
             if maximum <= minimum:
                 maximum = minimum + 1.0
             current = min(max(float(base.current), minimum), maximum)
-            resolved[axis] = AdvancedVariable(name=axis, minimum=minimum, maximum=maximum, current=current)
+            resolved[axis] = AdvancedVariable(
+                name=axis,
+                minimum=minimum,
+                maximum=maximum,
+                current=current,
+                minimum_inclusive=base.minimum_inclusive if "min" not in axis_domain else True,
+                maximum_inclusive=base.maximum_inclusive if "max" not in axis_domain else True,
+            )
         return list(resolved.values())
 
     @staticmethod

@@ -54,6 +54,8 @@ class AdvancedVariable:
     minimum: float
     maximum: float
     current: float
+    minimum_inclusive: bool = True
+    maximum_inclusive: bool = True
 
 
 @dataclass(frozen=True)
@@ -186,7 +188,25 @@ def clean_advanced_variable(raw: dict) -> AdvancedVariable:
     if maximum <= minimum:
         raise ValueError(f"{name} max must be greater than min.")
     current = min(max(current, minimum), maximum)
-    return AdvancedVariable(name=name, minimum=minimum, maximum=maximum, current=current)
+    return AdvancedVariable(
+        name=name,
+        minimum=minimum,
+        maximum=maximum,
+        current=current,
+        minimum_inclusive=bool(raw.get("min_inclusive", True)),
+        maximum_inclusive=bool(raw.get("max_inclusive", True)),
+    )
+
+
+def _sample_interval(variable: AdvancedVariable, count: int) -> np.ndarray:
+    count = max(2, int(count))
+    if variable.minimum_inclusive and variable.maximum_inclusive:
+        return np.linspace(variable.minimum, variable.maximum, count)
+    if variable.minimum_inclusive and not variable.maximum_inclusive:
+        return np.linspace(variable.minimum, variable.maximum, count, endpoint=False)
+    if not variable.minimum_inclusive and variable.maximum_inclusive:
+        return np.linspace(variable.minimum, variable.maximum, count + 1)[1:]
+    return np.linspace(variable.minimum, variable.maximum, count + 2)[1:-1]
 
 
 def evaluate_advanced_plot(
@@ -207,7 +227,7 @@ def evaluate_advanced_plot(
         raise ValueError("Sweep variable is not available.")
     sweep_variable = by_name[sweep_name]
     count = max(50, min(2000, int(samples or 500)))
-    x_values = np.linspace(sweep_variable.minimum, sweep_variable.maximum, count)
+    x_values = _sample_interval(sweep_variable, count)
     context = {variable.name: variable.current for variable in variables}
     context[sweep_name] = x_values
     context.update(_angle_context(angle_unit))
@@ -260,8 +280,8 @@ def evaluate_advanced_surface(
     count = max(20, min(160, int(samples or 70)))
     x_variable = by_name[x_name]
     y_variable = by_name[y_name]
-    x_values = np.linspace(x_variable.minimum, x_variable.maximum, count)
-    y_values = np.linspace(y_variable.minimum, y_variable.maximum, count)
+    x_values = _sample_interval(x_variable, count)
+    y_values = _sample_interval(y_variable, count)
     x_grid, y_grid = np.meshgrid(x_values, y_values)
     context = {variable.name: variable.current for variable in variables}
     context[x_name] = x_grid
@@ -317,9 +337,9 @@ def evaluate_advanced_implicit(
     y_variable = axis_variable("y")
     z_variable = axis_variable("z")
     count = max(12, min(96, int(samples or 48)))
-    x_values = np.linspace(x_variable.minimum, x_variable.maximum, count)
-    y_values = np.linspace(y_variable.minimum, y_variable.maximum, count)
-    z_values = np.linspace(z_variable.minimum, z_variable.maximum, count)
+    x_values = _sample_interval(x_variable, count)
+    y_values = _sample_interval(y_variable, count)
+    z_values = _sample_interval(z_variable, count)
     x_grid, y_grid, z_grid = np.meshgrid(x_values, y_values, z_values, indexing="ij")
     implicit_alias_names = expression_variable_names(expression)
     context = {variable.name: variable.current for variable in variables}

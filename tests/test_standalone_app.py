@@ -102,6 +102,15 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertEqual(result.values.shape, (12, 12, 12))
         self.assertGreater(float(np.nanmax(result.values) - np.nanmin(result.values)), 0.0)
 
+    def test_variable_open_interval_limits_are_not_sampled(self):
+        from advanced_math_service import AdvancedVariable, evaluate_advanced_plot
+
+        variable = AdvancedVariable("x", 0.0, 1.0, 0.5, False, False)
+        result = evaluate_advanced_plot("x", [variable], samples=50)
+
+        self.assertGreater(float(result.x_values[0]), 0.0)
+        self.assertLess(float(result.x_values[-1]), 1.0)
+
     def test_stepper_style_draws_visible_arrows_without_svg_assets(self):
         from widgets import plotter_stepper_style_sheet
 
@@ -132,8 +141,8 @@ class StandaloneAppTest(unittest.TestCase):
 
         self.assertIn('setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])', source)
         self.assertIn("self.equation_table = QTableWidget(0, 8)", source)
-        self.assertIn("self.variable_table = QTableWidget(0, 5)", source)
-        self.assertIn('self.variable_table.setHorizontalHeaderLabels(["Variable", "Min", "Max", "Value", "Slider"])', source)
+        self.assertIn("self.variable_table = QTableWidget(0, 7)", source)
+        self.assertIn('self.variable_table.setHorizontalHeaderLabels(["Variable", "[", "Min", "Max", "]", "Value", "Slider"])', source)
         self.assertNotIn('"Variable", "Min", "Max", "Value", "Prec", "Slider"', source)
         self.assertNotIn('"C", "V"', source)
         self.assertNotIn('"V", "Name"', source)
@@ -150,6 +159,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("self.equation_table.horizontalHeader().setSectionResizeMode(EQ_COL_EXPRESSION, QHeaderView.ResizeMode.Stretch)", source)
         self.assertIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 14)", source)
         self.assertIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)", source)
+        self.assertIn("setColumnWidth(VAR_COL_MIN_INCLUSIVE, 14)", source)
+        self.assertIn("setColumnWidth(VAR_COL_MAX_INCLUSIVE, 14)", source)
         self.assertIn("setColumnWidth(EQ_COL_DOMAIN, 62)", source)
         self.assertIn("setColumnWidth(EQ_COL_EXPRESSION, 260)", source)
         self.assertNotIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 22)", source)
@@ -169,7 +180,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("QTableWidget#AdvancedEquationTable::item:selected", source)
         self.assertIn("painter.fillRect(option.rect, background)", source)
         self.assertIn("EQ_COLORED_COLUMNS = {", source)
-        colored_columns = source[source.index("EQ_COLORED_COLUMNS = {"):source.index("}\n\n\nclass AdvancedEquationDelegate")]
+        colored_columns = source[source.index("EQ_COLORED_COLUMNS = {"):source.index("VAR_COL_NAME = 0")]
         self.assertIn("row_background = QColor(accent)", source)
         self.assertNotIn("EQ_COL_PRECISION", colored_columns)
         self.assertNotIn("EQ_COL_MIN_INCLUSIVE", colored_columns)
