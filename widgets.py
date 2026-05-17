@@ -11,18 +11,14 @@ def _selector_each(selector: str, suffix: str = "") -> str:
 def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> str:
     hover_selector = _selector_each(selector, ":hover")
     focus_selector = _selector_each(selector, ":focus")
-    up_button_selector = _selector_each(selector, "::up-button")
-    down_button_selector = _selector_each(selector, "::down-button")
-    up_arrow_selector = _selector_each(selector, "::up-arrow")
-    down_arrow_selector = _selector_each(selector, "::down-arrow")
     line_edit_selector = _selector_each(selector, " QLineEdit")
     return f"""
         {selector} {{
-            background: #E5E7EB;
-            border: 1px solid #9CA3AF;
+            background: #F3F7FC;
+            border: 1px solid #A8B6C8;
             border-radius: 5px;
             color: #111827;
-            font-size: 10pt;
+            font-size: 11px;
             padding: 0;
             margin: 0;
             selection-background-color: #BFDBFE;
@@ -30,54 +26,18 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> s
             max-height: 23px;
         }}
         {hover_selector} {{
-            background: #ECEFF1;
-            border-color: #6B7280;
+            background: #EAF4FF;
+            border-color: #7EA6D9;
         }}
         {focus_selector} {{
             background: #F8FAFC;
             border-color: #2563EB;
         }}
-        {up_button_selector} {{
-            subcontrol-origin: border;
-            subcontrol-position: top right;
-            width: 14px;
-            height: 11px;
-            margin: 1px 1px 0 0;
-            padding: 0;
-            border: none;
-            background: transparent;
-        }}
-        {down_button_selector} {{
-            subcontrol-origin: border;
-            subcontrol-position: bottom right;
-            width: 14px;
-            height: 11px;
-            margin: 0 1px 1px 0;
-            padding: 0;
-            border: none;
-            background: transparent;
-        }}
-        {up_arrow_selector} {{
-            image: none;
-            width: 0;
-            height: 0;
-            border-left: 4px solid transparent;
-            border-right: 4px solid transparent;
-            border-bottom: 5px solid #2563EB;
-        }}
-        {down_arrow_selector} {{
-            image: none;
-            width: 0;
-            height: 0;
-            border-left: 4px solid transparent;
-            border-right: 4px solid transparent;
-            border-top: 5px solid #2563EB;
-        }}
         {line_edit_selector} {{
             padding: 0;
             margin: 0;
             border: none;
-            background: #FFFFFF;
+            background: transparent;
         }}
     """
 
@@ -89,8 +49,11 @@ def _plotter_stepper_style_sheet() -> str:
 class NoWheelSpinBox(QSpinBox):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.setFixedHeight(25)
         self.setStyleSheet(plotter_stepper_style_sheet())
         self.setKeyboardTracking(False)
+        self.setAccelerated(True)
+        self.lineEdit().setTextMargins(1, 0, 0, 1)
 
     def wheelEvent(self, event: QWheelEvent):
         event.ignore()
@@ -99,8 +62,11 @@ class NoWheelSpinBox(QSpinBox):
 class NoWheelDoubleSpinBox(QDoubleSpinBox):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.setFixedHeight(25)
         self.setStyleSheet(plotter_stepper_style_sheet())
         self.setKeyboardTracking(False)
+        self.setAccelerated(True)
+        self.lineEdit().setTextMargins(1, 0, 0, 1)
 
     def validate(self, text, pos):
         return super().validate(text.replace(",", "."), pos)

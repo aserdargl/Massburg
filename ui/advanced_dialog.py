@@ -170,7 +170,7 @@ class EquationColorDialog(QDialog):
         self.alpha_spin.setValue(round(current.alpha() / 255 * 100))
         self.alpha_spin.setFixedSize(62, 25)
         self.alpha_spin.setStyleSheet(plotter_stepper_style_sheet("QSpinBox#WarmSpinBox"))
-        self.alpha_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: #FFFFFF; }")
+        self.alpha_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
         self.alpha_spin.valueChanged.connect(self._sync_alpha_to_color)
         self.apply_all_check = QCheckBox("Apply to all")
         self.apply_all_check.setObjectName("AdvancedLabel")
@@ -835,7 +835,7 @@ class AdvancedEquationDialog(QDialog):
         self.implicit_iso_spin.setSingleStep(0.1)
         self.implicit_iso_spin.setFixedSize(58, 25)
         self.implicit_iso_spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedImplicitSpin"))
-        self.implicit_iso_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: #FFFFFF; }")
+        self.implicit_iso_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
         self.implicit_iso_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         thickness_label = QLabel("Thick")
@@ -847,7 +847,7 @@ class AdvancedEquationDialog(QDialog):
         self.implicit_thickness_spin.setSingleStep(0.1)
         self.implicit_thickness_spin.setFixedSize(58, 25)
         self.implicit_thickness_spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedImplicitSpin"))
-        self.implicit_thickness_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: #FFFFFF; }")
+        self.implicit_thickness_spin.lineEdit().setStyleSheet("QLineEdit { padding: 0; margin: 0; border: none; background: transparent; }")
         self.implicit_thickness_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
         self.implicit_resolution_group = QButtonGroup(self)
@@ -1075,13 +1075,13 @@ class AdvancedEquationDialog(QDialog):
             QSpinBox#AdvancedPrecision {
                 min-height: 25px;
                 max-height: 25px;
-                border: 1px solid #CBD5E1;
+                border: 1px solid #A8B6C8;
                 border-radius: 5px;
-                background: #FFFFFF;
+                background: #F3F7FC;
                 padding: 0;
                 margin: 0;
                 color: #111827;
-                font-size: 10pt;
+                font-size: 11px;
             }
             QDoubleSpinBox#AdvancedSpin::up-button,
             QDoubleSpinBox#AdvancedSpin::down-button,
@@ -1098,8 +1098,8 @@ class AdvancedEquationDialog(QDialog):
                 border: none;
             }
             QPushButton#GeometryPreviewObjectButton {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F9FAFB, stop:0.55 #E5E7EB, stop:1 #D1D5DB);
-                border: 1px solid #9CA3AF;
+                background: #F3F7FC;
+                border: 1px solid #A8B6C8;
                 border-radius: 5px;
                 color: #111827;
                 padding: 0;
@@ -1107,14 +1107,14 @@ class AdvancedEquationDialog(QDialog):
                 font-weight: 400;
             }
             QPushButton#GeometryPreviewObjectButton:hover {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:0.55 #ECEFF1, stop:1 #D1D5DB);
-                border-color: #6B7280;
+                background: #EAF4FF;
+                border-color: #7EA6D9;
             }
             QPushButton#GeometryPreviewObjectButton:pressed {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #D1D5DB, stop:1 #F9FAFB);
+                background: #D8E4F2;
             }
             QPushButton#GeometryPreviewObjectButton:checked {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F0FDF4, stop:0.55 #DCFCE7, stop:1 #BBF7D0);
+                background: #DCFCE7;
                 border-color: #16A34A;
                 color: #166534;
             }
@@ -1218,15 +1218,19 @@ class AdvancedEquationDialog(QDialog):
             QPushButton#ToolWarmButton {
                 min-height: 25px;
                 max-height: 25px;
-                border: 1px solid #B7D4E8;
+                border: 1px solid #A8B6C8;
                 border-radius: 5px;
                 padding: 0;
-                background: #E5E7EB;
+                background: #F3F7FC;
                 color: #111827;
-                font-size: 10pt;
+                font-size: 9pt;
             }
             QPushButton#ToolWarmButton:hover {
-                background: #E0F2FE;
+                background: #EAF4FF;
+                border-color: #7EA6D9;
+            }
+            QPushButton#ToolWarmButton:pressed {
+                background: #D8E4F2;
             }
             """
         )

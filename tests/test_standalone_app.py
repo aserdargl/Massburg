@@ -50,14 +50,15 @@ class StandaloneAppTest(unittest.TestCase):
 
         style = plotter_stepper_style_sheet("QSpinBox, QDoubleSpinBox")
 
-        self.assertIn("background: #FFFFFF", style)
-        self.assertIn("background: #E5E7EB", style)
-        self.assertIn("border: 1px solid #9CA3AF", style)
+        self.assertIn("background: #F3F7FC", style)
+        self.assertIn("border: 1px solid #A8B6C8", style)
+        self.assertIn("font-size: 11px", style)
+        self.assertIn("padding: 0;", style)
+        self.assertNotIn("padding: 0 14px 1px 1px", style)
         self.assertIn("border-color: #2563EB", style)
-        self.assertIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
-        self.assertIn("image: none", style)
-        self.assertIn("border-bottom: 5px solid #2563EB", style)
-        self.assertIn("border-top: 5px solid #2563EB", style)
+        self.assertNotIn("QSpinBox::up-button, QDoubleSpinBox::up-button", style)
+        self.assertNotIn("QSpinBox::down-button, QDoubleSpinBox::down-button", style)
+        self.assertNotIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
         self.assertNotIn("image: url(", style)
         self.assertNotIn("spin-up-blue.svg", style)
 
@@ -151,13 +152,13 @@ class StandaloneAppTest(unittest.TestCase):
 
         self.assertIn("QPushButton#GeometryPreviewObjectButton", source)
         self.assertIn("QPushButton#ToolWarmButton", source)
-        self.assertIn("stop:0 #F9FAFB, stop:0.55 #E5E7EB, stop:1 #D1D5DB", source)
-        self.assertIn("border: 1px solid #9CA3AF", source)
-        self.assertIn("border: 1px solid #B7D4E8", source)
-        self.assertIn("background: #E5E7EB", source)
+        self.assertIn("background: #F3F7FC", source)
+        self.assertIn("border: 1px solid #A8B6C8", source)
+        self.assertIn("background: #EAF4FF", source)
+        self.assertIn("background: #D8E4F2", source)
         self.assertIn("QPushButton#GeometryPreviewObjectButton:pressed", source)
-        self.assertIn("qlineargradient", source)
         default_style = source[source.index("def _set_dialog_style"):source.index("def _add_variable_row")]
+        self.assertNotIn("qlineargradient", default_style)
         self.assertNotIn("border-bottom: 2px solid #71889C", default_style)
 
     def test_slider_redraw_preserves_view_and_point_toggle_is_central(self):
