@@ -1616,7 +1616,7 @@ class AdvancedEquationDialog(QDialog):
             QFrame#AdvancedVariablePanel,
             QFrame#AdvancedExamplesPanel {
                 background: rgba(255, 255, 255, 205);
-                border: 1px solid #000000;
+                border: 1px solid #CBD5E1;
                 border-radius: 6px;
             }
             QFrame#AdvancedEquationEditCluster,
@@ -1817,10 +1817,10 @@ class AdvancedEquationDialog(QDialog):
             }
             QTableWidget#AdvancedVariableTable,
             QTableWidget#AdvancedEquationVariableTable {
-                border: 1px solid #000000;
+                border: 1px solid #475569;
                 border-radius: 5px;
                 background: #FFFFFF;
-                gridline-color: #000000;
+                gridline-color: #94A3B8;
                 color: #111827;
                 font-size: 10pt;
                 padding: 0;
@@ -1831,10 +1831,10 @@ class AdvancedEquationDialog(QDialog):
                 margin: 0;
             }
             QTableWidget#AdvancedEquationTable {
-                border: 1px solid #000000;
+                border: 1px solid #475569;
                 border-radius: 5px;
                 background: #FFFFFF;
-                gridline-color: #000000;
+                gridline-color: #94A3B8;
                 color: #111827;
                 font-size: 10pt;
                 padding: 0;
@@ -1850,9 +1850,8 @@ class AdvancedEquationDialog(QDialog):
             QTableWidget#AdvancedEquationTable QHeaderView::section {
                 background: #EAF4FB;
                 border: 0;
-                border-left: 1px solid #000000;
-                border-right: 1px solid #000000;
-                border-bottom: 1px solid #000000;
+                border-right: 1px solid #94A3B8;
+                border-bottom: 1px solid #94A3B8;
                 padding: 0;
                 color: #334155;
                 font-size: 10pt;
@@ -1862,8 +1861,8 @@ class AdvancedEquationDialog(QDialog):
             QTableWidget#AdvancedEquationVariableTable QHeaderView::section {
                 background: #EAF4FB;
                 border: 0;
-                border-right: 1px solid #000000;
-                border-bottom: 1px solid #000000;
+                border-right: 1px solid #94A3B8;
+                border-bottom: 1px solid #94A3B8;
                 padding: 0;
                 color: #334155;
                 font-size: 10pt;

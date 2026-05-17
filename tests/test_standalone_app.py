@@ -173,11 +173,13 @@ class StandaloneAppTest(unittest.TestCase):
     def test_equation_table_uses_clean_swatch_only_row_color(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
-        self.assertIn("gridline-color: #000000", source)
-        self.assertIn("border-right: 1px solid #000000", source)
-        self.assertIn("border-bottom: 1px solid #000000", source)
+        self.assertIn("gridline-color: #94A3B8", source)
+        self.assertIn("QTableWidget#AdvancedEquationTable {\n                border: 1px solid #475569;", source)
+        self.assertIn("QTableWidget#AdvancedVariableTable,\n            QTableWidget#AdvancedEquationVariableTable {\n                border: 1px solid #475569;", source)
+        self.assertIn("border-right: 1px solid #94A3B8", source)
+        self.assertIn("border-bottom: 1px solid #94A3B8", source)
         self.assertIn("QTableWidget#AdvancedEquationTable QHeaderView::section {\n                background: #EAF4FB;", source)
-        self.assertIn("border-left: 1px solid #000000;", source)
+        self.assertNotIn("border-left: 1px solid #000000;", source)
         equation_item_style = source[source.index("QTableWidget#AdvancedEquationTable::item {"):source.index("QTableWidget#AdvancedEquationTable::item:selected")]
         self.assertIn("padding: 0;", equation_item_style)
         self.assertNotIn("border-right", equation_item_style)
@@ -652,7 +654,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("plot_file_buttons.addWidget", source)
         self.assertIn("QFrame#AdvancedEquationTablePanel,", source)
         self.assertIn("QFrame#AdvancedVariablePanel,", source)
-        self.assertIn("border: 1px solid #000000;", source)
+        self.assertIn("border: 1px solid #CBD5E1;", source)
         self.assertIn("QFrame#AdvancedExamplesPanel {", source)
         self.assertIn("QWidget#AdvancedGraphViewCluster {\n                background: rgba(255, 255, 255, 185);", source)
         self.assertIn("border: 1px solid #CBD5E1", source)
