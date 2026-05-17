@@ -43,6 +43,7 @@ class StandaloneAppTest(unittest.TestCase):
             "widgets.py",
             "assets/spin-up-blue.svg",
             "assets/spin-down-blue.svg",
+            "assets/massburg_icon.png",
             "assets/massburg_icon.ico",
         ):
             self.assertTrue((ROOT / relative).exists(), relative)
