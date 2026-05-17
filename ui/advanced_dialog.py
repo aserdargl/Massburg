@@ -1665,6 +1665,51 @@ class AdvancedEquationDialog(QDialog):
                 background: #EAF4FF;
                 border-color: #7EA6D9;
             }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_1_Explicit"] {
+                background: #EAF4FF;
+                border-color: #7EA6D9;
+                color: #14324A;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_2_Implicit"] {
+                background: #EEF2FF;
+                border-color: #818CF8;
+                color: #263174;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_3_ParametricCurve"] {
+                background: #ECFDF5;
+                border-color: #34D399;
+                color: #14523A;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_4_ParametricSurface"] {
+                background: #F0FDFA;
+                border-color: #2DD4BF;
+                color: #134E4A;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_5_PolarCylindrical"] {
+                background: #FFF7ED;
+                border-color: #FDBA74;
+                color: #7C2D12;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_6_Spherical"] {
+                background: #FDF4FF;
+                border-color: #D946EF;
+                color: #701A75;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_7_InequalityRegion"] {
+                background: #FEF2F2;
+                border-color: #F87171;
+                color: #7F1D1D;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_8_SystemIntersection"] {
+                background: #F5F3FF;
+                border-color: #A78BFA;
+                color: #4C1D95;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_9_DifferentialODE"] {
+                background: #F0F9FF;
+                border-color: #38BDF8;
+                color: #075985;
+            }
             QPushButton#EquationTypeButton:checked {
                 background: #2F557F;
                 border-color: #244A72;

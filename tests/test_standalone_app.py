@@ -266,6 +266,19 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("button_row.addStretch(1)", source)
         self.assertIn('button.setProperty("equationTypeName", name)', source)
         self.assertIn("button.setFixedSize(100, 34)", source)
+        for style_id, color in (
+            ("EquationType_1_Explicit", "#EAF4FF"),
+            ("EquationType_2_Implicit", "#EEF2FF"),
+            ("EquationType_3_ParametricCurve", "#ECFDF5"),
+            ("EquationType_4_ParametricSurface", "#F0FDFA"),
+            ("EquationType_5_PolarCylindrical", "#FFF7ED"),
+            ("EquationType_6_Spherical", "#FDF4FF"),
+            ("EquationType_7_InequalityRegion", "#FEF2F2"),
+            ("EquationType_8_SystemIntersection", "#F5F3FF"),
+            ("EquationType_9_DifferentialODE", "#F0F9FF"),
+        ):
+            self.assertIn(f'QPushButton#EquationTypeButton[buttonStyleId="{style_id}"]', source)
+            self.assertIn(f"background: {color};", source)
         self.assertIn('self._set_equation_type(str(button.property("equationTypeName") or button.text()), load_example=True)', source)
         self.assertNotIn("self.equation_type_stack = QStackedWidget()", source)
         self.assertNotIn("AdvancedEquationTypeSchema", source)
