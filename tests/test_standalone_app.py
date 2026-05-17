@@ -258,6 +258,9 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('button.setProperty("buttonStyleId", style_id)', source)
         self.assertIn('setProperty("buttonStyleId", "AddEquationButton")', source)
         self.assertIn('setProperty("buttonStyleId", "MatPlotEngineButton")', source)
+        self.assertIn('self.btn_generate_graph = QPushButton("Generate")', source)
+        self.assertIn('self.btn_generate_graph.setProperty("buttonStyleId", "GenerateGraphButton")', source)
+        self.assertIn("self.btn_generate_graph.clicked.connect(lambda _checked=False: self._schedule_redraw())", source)
         self.assertIn("content_splitter = QSplitter(Qt.Orientation.Horizontal)", source)
         self.assertIn('content_splitter.setObjectName("AdvancedContentSplitter")', source)
         self.assertIn("content_splitter.addWidget(plot_panel)", source)
@@ -297,6 +300,7 @@ class StandaloneAppTest(unittest.TestCase):
             "btn_pyvista_engine",
             "btn_mode_2d",
             "btn_mode_3d",
+            "btn_generate_graph",
             "btn_show_point",
             "btn_angle_degree",
             "btn_angle_radian",

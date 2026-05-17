@@ -858,6 +858,13 @@ class AdvancedEquationDialog(QDialog):
         self.mode_group.addButton(self.btn_mode_3d)
         self.mode_group.buttonClicked.connect(lambda _button: self._set_plot_mode())
 
+        self.btn_generate_graph = QPushButton("Generate")
+        self.btn_generate_graph.setObjectName("ToolWarmButton")
+        self.btn_generate_graph.setProperty("buttonStyleId", "GenerateGraphButton")
+        self.btn_generate_graph.setFixedSize(78, 25)
+        self.btn_generate_graph.setToolTip("Generate graph")
+        self.btn_generate_graph.clicked.connect(lambda _checked=False: self._schedule_redraw())
+
     def _build_top_settings_toolbar(self) -> QFrame:
         toolbar = QFrame()
         toolbar.setObjectName("AdvancedTopSettingsToolbar")
@@ -868,6 +875,7 @@ class AdvancedEquationDialog(QDialog):
         row.addWidget(self.btn_pyvista_engine)
         row.addWidget(self.btn_mode_2d)
         row.addWidget(self.btn_mode_3d)
+        row.addWidget(self.btn_generate_graph)
         row.addSpacing(10)
         row.addWidget(self.btn_show_point)
         row.addSpacing(10)
