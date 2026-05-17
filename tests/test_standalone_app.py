@@ -140,7 +140,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("QFileDialog.getSaveFileName", source)
         self.assertIn('path = path.with_suffix(".json")', source)
 
-    def test_open_new_and_equation_buttons_are_left_of_matplot(self):
+    def test_equation_buttons_start_with_add_remove_and_file_buttons_live_on_plot(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
         self.assertIn('QPushButton("Open")', source)
@@ -155,12 +155,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("def _new_advanced_state(self):", source)
         self.assertIn('"plot_engine": "matplot"', source)
 
-        button_block = source[source.index("equation_buttons.addWidget(self.btn_open_advanced)"):source.index("equation_row.addLayout(equation_buttons)")]
+        button_block = source[source.index("equation_buttons.addWidget(self.btn_add_equation)"):source.index("equation_row.addLayout(equation_buttons)")]
         expected_order = [
-            "btn_open_advanced",
-            "btn_new_advanced",
-            "btn_save_advanced",
-            "btn_save_advanced_as",
             "btn_add_equation",
             "btn_remove_equation",
             "btn_matplot_engine",
@@ -168,6 +164,20 @@ class StandaloneAppTest(unittest.TestCase):
         ]
         positions = [button_block.index(name) for name in expected_order]
         self.assertEqual(positions, sorted(positions))
+        for file_button in ("btn_open_advanced", "btn_new_advanced", "btn_save_advanced", "btn_save_advanced_as"):
+            self.assertNotIn(f"equation_buttons.addWidget(self.{file_button})", source)
+
+        self.assertIn('self.plot_file_toolbar.setObjectName("AdvancedPlotFileToolbar")', source)
+        plot_toolbar_block = source[source.index("plot_file_buttons.addWidget(self.btn_new_advanced)"):source.index("plot_area_layout.addWidget(self.plot_file_toolbar")]
+        expected_file_order = [
+            "btn_new_advanced",
+            "btn_open_advanced",
+            "btn_save_advanced",
+            "btn_save_advanced_as",
+        ]
+        file_positions = [plot_toolbar_block.index(name) for name in expected_file_order]
+        self.assertEqual(file_positions, sorted(file_positions))
+        self.assertIn("Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight", source)
 
     def test_equation_colors_store_alpha_and_apply_to_all(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")

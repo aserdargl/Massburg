@@ -432,10 +432,6 @@ class AdvancedEquationDialog(QDialog):
         self.btn_save_advanced_as.setFixedSize(65, 25)
         self.btn_save_advanced_as.setToolTip("Save this Advanced setup to a chosen file")
         self.btn_save_advanced_as.clicked.connect(self._save_advanced_state_as)
-        equation_buttons.addWidget(self.btn_open_advanced)
-        equation_buttons.addWidget(self.btn_new_advanced)
-        equation_buttons.addWidget(self.btn_save_advanced)
-        equation_buttons.addWidget(self.btn_save_advanced_as)
         equation_buttons.addWidget(self.btn_add_equation)
         equation_buttons.addWidget(self.btn_remove_equation)
         equation_buttons.addWidget(self.btn_matplot_engine)
@@ -535,6 +531,11 @@ class AdvancedEquationDialog(QDialog):
         plot_layout = QVBoxLayout(plot_panel)
         plot_layout.setContentsMargins(0, 0, 0, 0)
         plot_layout.setSpacing(5)
+        plot_area = QWidget()
+        plot_area.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        plot_area_layout = QGridLayout(plot_area)
+        plot_area_layout.setContentsMargins(0, 0, 0, 0)
+        plot_area_layout.setSpacing(0)
         self.plot_stack = QStackedWidget()
         self.plot_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.plot_stack.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -568,7 +569,19 @@ class AdvancedEquationDialog(QDialog):
         self.pyvista_widget.installEventFilter(self)
         self.pyvista_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.plot_stack.addWidget(self.pyvista_widget)
-        plot_layout.addWidget(self.plot_stack, 1)
+        plot_area_layout.addWidget(self.plot_stack, 0, 0)
+
+        self.plot_file_toolbar = QWidget()
+        self.plot_file_toolbar.setObjectName("AdvancedPlotFileToolbar")
+        plot_file_buttons = QHBoxLayout(self.plot_file_toolbar)
+        plot_file_buttons.setContentsMargins(5, 4, 5, 4)
+        plot_file_buttons.setSpacing(5)
+        plot_file_buttons.addWidget(self.btn_new_advanced)
+        plot_file_buttons.addWidget(self.btn_open_advanced)
+        plot_file_buttons.addWidget(self.btn_save_advanced)
+        plot_file_buttons.addWidget(self.btn_save_advanced_as)
+        plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+        plot_layout.addWidget(plot_area, 1)
 
         self.status = QLabel("")
         self.status.setObjectName("AdvancedStatus")
@@ -1011,6 +1024,11 @@ class AdvancedEquationDialog(QDialog):
             QWidget#AdvancedGraphArrowCluster {
                 background: transparent;
                 border: none;
+            }
+            QWidget#AdvancedPlotFileToolbar {
+                background: rgba(255, 255, 255, 210);
+                border: 1px solid #D7E3EE;
+                border-radius: 5px;
             }
             QTableWidget#AdvancedVariableTable {
                 border: 1px solid #D7E3EE;
