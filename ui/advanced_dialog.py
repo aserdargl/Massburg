@@ -825,12 +825,15 @@ class AdvancedEquationDialog(QDialog):
         panel = QFrame()
         panel.setObjectName("AdvancedEquationTypePanel")
         panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(5, 4, 5, 5)
-        panel_layout.setSpacing(4)
+        panel_layout.setContentsMargins(6, 5, 6, 5)
+        panel_layout.setSpacing(5)
 
-        button_row = QHBoxLayout()
+        button_strip = QWidget()
+        button_strip.setObjectName("EquationTypeButtonStrip")
+
+        button_row = QHBoxLayout(button_strip)
         button_row.setContentsMargins(0, 0, 0, 0)
-        button_row.setSpacing(5)
+        button_row.setSpacing(7)
         self.equation_type_group = QButtonGroup(self)
         self.equation_type_group.setExclusive(True)
         self.equation_type_buttons = {}
@@ -840,8 +843,18 @@ class AdvancedEquationDialog(QDialog):
             style_name = "".join(ch for ch in name if ch.isalnum())
             button.setProperty("buttonStyleId", f"EquationType_{index + 1}_{style_name}")
             button.setCheckable(True)
-            button_width = max(72, min(150, 58 + len(name) * 5))
-            button.setFixedSize(button_width, 32)
+            button_width = {
+                "Explicit": 96,
+                "Implicit": 96,
+                "Parametric Curve": 148,
+                "Parametric Surface": 158,
+                "Polar/Cylindrical": 152,
+                "Spherical": 108,
+                "Inequality/Region": 150,
+                "System/Intersection": 158,
+                "Differential/ODE": 146,
+            }.get(name, 110)
+            button.setFixedSize(button_width, 34)
             button.setToolTip(name)
             self.equation_type_group.addButton(button)
             self.equation_type_buttons[name] = button
@@ -849,7 +862,16 @@ class AdvancedEquationDialog(QDialog):
         button_row.addStretch(1)
         self.equation_type_buttons["Explicit"].setChecked(True)
         self.equation_type_group.buttonClicked.connect(lambda button: self._set_equation_type(str(button.text())))
-        panel_layout.addLayout(button_row)
+
+        button_scroll = QScrollArea()
+        button_scroll.setObjectName("EquationTypeButtonScroll")
+        button_scroll.setWidgetResizable(True)
+        button_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        button_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        button_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        button_scroll.setFixedHeight(42)
+        button_scroll.setWidget(button_strip)
+        panel_layout.addWidget(button_scroll)
 
         self.equation_type_stack = QStackedWidget()
         self.equation_type_stack.setObjectName("AdvancedEquationTypeStack")
@@ -868,7 +890,7 @@ class AdvancedEquationDialog(QDialog):
             page_layout.addWidget(schema_label, 1)
             self.equation_type_stack.addWidget(page)
             self.equation_type_pages[name] = page
-        self.equation_type_stack.setFixedHeight(31)
+        self.equation_type_stack.setFixedHeight(29)
         panel_layout.addWidget(self.equation_type_stack)
         return panel
 
@@ -1226,29 +1248,42 @@ class AdvancedEquationDialog(QDialog):
             QScrollArea#AdvancedLeftScroll > QWidget > QWidget {
                 background: transparent;
             }
+            QScrollArea#EquationTypeButtonScroll {
+                background: transparent;
+                border: none;
+            }
+            QWidget#EquationTypeButtonStrip {
+                background: transparent;
+                border: none;
+            }
             QFrame#AdvancedPanel {
                 background: #FFFDF4;
                 border: 1px solid #D8BC67;
                 border-radius: 7px;
             }
             QPushButton#EquationTypeButton {
-                min-height: 25px;
-                max-height: 25px;
+                min-height: 34px;
+                max-height: 34px;
                 border: 1px solid #A8B6C8;
                 border-radius: 5px;
                 padding: 0;
-                background: #F3F7FC;
+                background: #F5F8FC;
                 color: #111827;
-                font-size: 9pt;
+                font-size: 8.5pt;
+                font-weight: 500;
             }
             QPushButton#EquationTypeButton:hover {
                 background: #EAF4FF;
                 border-color: #7EA6D9;
             }
             QPushButton#EquationTypeButton:checked {
-                background: #DCFCE7;
-                border-color: #16A34A;
-                color: #166534;
+                background: #2F557F;
+                border-color: #244A72;
+                color: #FFFFFF;
+                font-weight: 700;
+            }
+            QPushButton#EquationTypeButton:pressed {
+                background: #244A72;
             }
             QStackedWidget#AdvancedEquationTypeStack,
             QFrame#AdvancedEquationTypePage {
