@@ -736,7 +736,7 @@ class AdvancedEquationDialog(QDialog):
         variable_layout.addWidget(self.equation_variable_title)
         self.equation_variable_table = QTableWidget(0, 7)
         self.equation_variable_table.setObjectName("AdvancedEquationVariableTable")
-        self.equation_variable_table.setHorizontalHeaderLabels(["Variable", "[", "Min", "Max", "]", "Value", "Slider"])
+        self.equation_variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]", "Value", "Slider"])
         self.equation_variable_table.verticalHeader().hide()
         self.equation_variable_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.equation_variable_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -751,13 +751,14 @@ class AdvancedEquationDialog(QDialog):
         self.equation_variable_table.setColumnWidth(VAR_COL_MAX_INCLUSIVE, 14)
         self.equation_variable_table.setColumnWidth(VAR_COL_VALUE, 55)
         self.equation_variable_table.setColumnWidth(VAR_COL_SLIDER, 105)
+        self._lock_variable_stepper_columns(self.equation_variable_table)
         self.equation_variable_table.setFixedHeight(106)
         self.equation_variable_table.itemClicked.connect(self._on_equation_variable_item_clicked)
         variable_layout.addWidget(self.equation_variable_table)
 
         self.variable_table = QTableWidget(0, 7)
         self.variable_table.setObjectName("AdvancedVariableTable")
-        self.variable_table.setHorizontalHeaderLabels(["Variable", "[", "Min", "Max", "]", "Value", "Slider"])
+        self.variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]", "Value", "Slider"])
         self.variable_table.verticalHeader().hide()
         self.variable_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.variable_table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
@@ -772,6 +773,7 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.setColumnWidth(VAR_COL_MAX_INCLUSIVE, 14)
         self.variable_table.setColumnWidth(VAR_COL_VALUE, 55)
         self.variable_table.setColumnWidth(VAR_COL_SLIDER, 105)
+        self._lock_variable_stepper_columns(self.variable_table)
         self.variable_table.setMinimumHeight(90)
         self.variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.variable_table.itemChanged.connect(self._on_variable_name_changed)
@@ -967,6 +969,12 @@ class AdvancedEquationDialog(QDialog):
         button.setToolTip(f"{text} Advanced setup")
         button.clicked.connect(callback)
         return button
+
+    @staticmethod
+    def _lock_variable_stepper_columns(table: QTableWidget):
+        header = table.horizontalHeader()
+        for column in (VAR_COL_MIN_INCLUSIVE, VAR_COL_MIN, VAR_COL_MAX, VAR_COL_MAX_INCLUSIVE, VAR_COL_VALUE):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
 
     @staticmethod
     def _button_settings_path() -> Path:
