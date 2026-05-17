@@ -104,6 +104,7 @@ class CompactButtonStepper(QWidget):
         down_icon = QIcon(str(asset_dir / "spin-down-blue.svg"))
 
         self.setObjectName("CompactStepper")
+        self.setProperty("compactStepper", True)
         self._minimum = minimum
         self._maximum = maximum
         self._value = value
@@ -114,15 +115,15 @@ class CompactButtonStepper(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet(
             """
-            QWidget#CompactStepper {
-                background: #E5E7EB;
-                border: 1px solid #9CA3AF;
+            QWidget[compactStepper="true"] {
+                background: #F3F7FC;
+                border: 1px solid #7EA6D9;
                 border-radius: 5px;
                 outline: none;
             }
-            QWidget#CompactStepper:hover {
-                background: #ECEFF1;
-                border-color: #6B7280;
+            QWidget[compactStepper="true"]:hover {
+                background: #EAF4FF;
+                border-color: #2563EB;
             }
             QLineEdit#CompactStepperField {
                 background: transparent;
