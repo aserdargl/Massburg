@@ -17,8 +17,8 @@ try:
 except Exception:
     pv = None
     QtInteractor = None
-from PyQt6.QtCore import QEvent, QSize, Qt, QTimer
-from PyQt6.QtGui import QBrush, QColor, QFont, QIcon, QPixmap, QValidator
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QBrush, QColor, QFont, QValidator
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
@@ -478,7 +478,6 @@ class AdvancedEquationDialog(QDialog):
         top_layout.addWidget(self.implicit_controls)
 
         self._build_graph_view_cluster()
-        self._build_graph_arrow_cluster()
 
         self.help_box = QTextEdit()
         self.help_box.setObjectName("AdvancedHelpBox")
@@ -515,12 +514,10 @@ class AdvancedEquationDialog(QDialog):
         self.plot_stack = QStackedWidget()
         self.plot_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.plot_stack.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.plot_stack.installEventFilter(self)
 
         self.plot_widget = pg.PlotWidget()
         self.plot_widget.setObjectName("AdvancedQtPlot")
         self.plot_widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.plot_widget.installEventFilter(self)
         self.plot_widget.setBackground("#FFFFFF")
         self.plot_widget.showGrid(x=True, y=True, alpha=0.22)
         self.plot_widget.setLabel("left", "y")
@@ -534,7 +531,6 @@ class AdvancedEquationDialog(QDialog):
         self.matplot_canvas = FigureCanvas(self.matplot_figure)
         self.matplot_canvas.setObjectName("AdvancedMatPlot3D")
         self.matplot_canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.matplot_canvas.installEventFilter(self)
         self.matplot_canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.plot_stack.addWidget(self.matplot_canvas)
 
@@ -542,7 +538,6 @@ class AdvancedEquationDialog(QDialog):
         self.pyvista_widget = self._build_pyvista_widget()
         self.pyvista_widget.setObjectName("AdvancedPyVista3D")
         self.pyvista_widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.pyvista_widget.installEventFilter(self)
         self.pyvista_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.plot_stack.addWidget(self.pyvista_widget)
         plot_area_layout.addWidget(self.plot_stack, 0, 0)
@@ -550,13 +545,11 @@ class AdvancedEquationDialog(QDialog):
         self.plot_camera_toolbar = QFrame()
         self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")
         self.plot_camera_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        plot_camera_buttons = QHBoxLayout(self.plot_camera_toolbar)
+        plot_camera_buttons = QVBoxLayout(self.plot_camera_toolbar)
         plot_camera_buttons.setContentsMargins(5, 4, 5, 4)
         plot_camera_buttons.setSpacing(5)
         plot_camera_buttons.addWidget(self.graph_view_cluster)
-        plot_camera_buttons.addLayout(self._build_graph_detail_toolbar())
-        plot_camera_buttons.addWidget(self.graph_arrow_cluster)
-        plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight)
+        plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         plot_layout.addWidget(plot_area, 1)
 
         self.status = QLabel("")
@@ -635,11 +628,6 @@ class AdvancedEquationDialog(QDialog):
         button.setToolTip(f"{text} Advanced setup")
         button.clicked.connect(callback)
         return button
-
-    def eventFilter(self, watched, event):
-        if self._handle_graph_arrow_key_event(watched, event):
-            return True
-        return super().eventFilter(watched, event)
 
     @staticmethod
     def _button_settings_path() -> Path:
@@ -896,25 +884,6 @@ class AdvancedEquationDialog(QDialog):
             return "gradian"
         return "radian"
 
-    def _build_graph_detail_toolbar(self) -> QHBoxLayout:
-        toolbar = QHBoxLayout()
-        toolbar.setContentsMargins(0, 0, 0, 0)
-        toolbar.setSpacing(5)
-
-        self.btn_iso_view = self._make_graph_toolbar_button("ISO", 55, "Isometric view")
-        self.btn_iso_view.clicked.connect(lambda _checked=False: self._set_graph_camera_view("iso"))
-
-        self.btn_fit_view = self._make_graph_toolbar_button("Fit", 35, "Center and fit the current graph")
-        self.btn_fit_view.clicked.connect(self._fit_current_graph_view)
-        self.btn_reset_view = self._make_graph_toolbar_button("Reset", 50, "Reset the current graph view")
-        self.btn_reset_view.clicked.connect(self._reset_current_graph_view)
-        toolbar.addWidget(self.btn_iso_view, 0, Qt.AlignmentFlag.AlignBottom)
-        toolbar.addWidget(self.btn_fit_view, 0, Qt.AlignmentFlag.AlignBottom)
-        toolbar.addWidget(self.btn_reset_view, 0, Qt.AlignmentFlag.AlignBottom)
-
-        self._sync_graph_toolbar_state()
-        return toolbar
-
     def _build_implicit_controls(self) -> QWidget:
         panel = QWidget()
         panel.setObjectName("AdvancedImplicitControls")
@@ -971,40 +940,23 @@ class AdvancedEquationDialog(QDialog):
     def _build_graph_view_cluster(self):
         self.graph_view_cluster = QWidget()
         self.graph_view_cluster.setObjectName("AdvancedGraphViewCluster")
-        self.graph_view_cluster.setFixedSize(50, 50)
-        cluster_layout = QGridLayout(self.graph_view_cluster)
+        self.graph_view_cluster.setFixedSize(58, 91)
+        cluster_layout = QVBoxLayout(self.graph_view_cluster)
         cluster_layout.setContentsMargins(0, 0, 0, 0)
-        cluster_layout.setHorizontalSpacing(0)
-        cluster_layout.setVerticalSpacing(0)
-        for label, view_key, tooltip, row, column in (
-            ("T", "top", "Top view", 0, 0),
-            ("B", "bottom", "Bottom view", 0, 1),
-            ("R", "right", "Right side view", 1, 0),
-            ("L", "left", "Left side view", 1, 1),
+        cluster_layout.setSpacing(5)
+        self._paired_camera_view_next = {"TB": "top", "RL": "right"}
+        for label, primary_view, secondary_view, tooltip in (
+            ("TB", "top", "bottom", "Toggle top and bottom view"),
+            ("RL", "right", "left", "Toggle right and left view"),
         ):
-            button = self._make_graph_toolbar_button(label, 25, tooltip)
-            button.clicked.connect(lambda _checked=False, key=view_key: self._set_graph_camera_view(key))
-            cluster_layout.addWidget(button, row, column, Qt.AlignmentFlag.AlignCenter)
-
-    def _build_graph_arrow_cluster(self):
-        self.graph_arrow_cluster = QWidget()
-        self.graph_arrow_cluster.setObjectName("AdvancedGraphArrowCluster")
-        self.graph_arrow_cluster.setFixedSize(75, 50)
-        arrow_layout = QGridLayout(self.graph_arrow_cluster)
-        arrow_layout.setContentsMargins(0, 0, 0, 0)
-        arrow_layout.setHorizontalSpacing(0)
-        arrow_layout.setVerticalSpacing(0)
-        for arrow, row, column, delta_azim, delta_elev, tooltip in (
-            ("up", 0, 1, 0, 10, "Rotate view up"),
-            ("left", 1, 0, -15, 0, "Rotate view left"),
-            ("down", 1, 1, 0, -10, "Rotate view down"),
-            ("right", 1, 2, 15, 0, "Rotate view right"),
-        ):
-            button = self._make_graph_toolbar_button("", 25, tooltip)
-            button.setIcon(self._graph_arrow_icon(arrow))
-            button.setIconSize(QSize(14, 14))
-            button.clicked.connect(lambda _checked=False, az=delta_azim, el=delta_elev: self._nudge_graph_camera_view(az, el))
-            arrow_layout.addWidget(button, row, column, Qt.AlignmentFlag.AlignCenter)
+            button = self._make_graph_toolbar_button(label, 48, tooltip)
+            button.clicked.connect(
+                lambda _checked=False, pair=label, first=primary_view, second=secondary_view: self._toggle_paired_graph_camera_view(pair, first, second)
+            )
+            cluster_layout.addWidget(button, 0, Qt.AlignmentFlag.AlignCenter)
+        self.btn_iso_view = self._make_graph_toolbar_button("ISO", 48, "Isometric view")
+        self.btn_iso_view.clicked.connect(lambda _checked=False: self._set_graph_camera_view("iso"))
+        cluster_layout.addWidget(self.btn_iso_view, 0, Qt.AlignmentFlag.AlignCenter)
 
     def _make_graph_toolbar_button(self, text: str, width: int, tooltip: str, *, checkable: bool = False) -> QPushButton:
         button = QPushButton(text)
@@ -1018,24 +970,6 @@ class AdvancedEquationDialog(QDialog):
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.setToolTip(tooltip)
         return button
-
-    @staticmethod
-    def _graph_arrow_icon(direction: str) -> QIcon:
-        svg_points = {
-            "up": "12,6 5,18 19,18",
-            "down": "12,18 5,6 19,6",
-            "left": "6,12 18,5 18,19",
-            "right": "18,12 6,5 6,19",
-        }.get(str(direction), "12,6 5,18 19,18")
-        svg = (
-            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">'
-            f'<polygon points="{svg_points}" fill="#0F172A" stroke="#0F172A" stroke-width="1" stroke-linejoin="round"/>'
-            '<path d="M12 7 L12 17" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round" opacity="0.28"/>'
-            "</svg>"
-        )
-        pixmap = QPixmap()
-        pixmap.loadFromData(svg.encode("utf-8"), "SVG")
-        return QIcon(pixmap)
 
     def _plot_mode(self) -> str:
         if getattr(self, "btn_mode_implicit", None) is not None and self.btn_mode_implicit.isChecked():
@@ -1149,29 +1083,11 @@ class AdvancedEquationDialog(QDialog):
         elif self._plot_mode() in {"3D", "Implicit"}:
             self._redraw_plot()
 
-    def _nudge_graph_camera_view(self, delta_azim: float, delta_elev: float):
-        self._matplot_view_azim = (self._matplot_view_azim + float(delta_azim)) % 360
-        self._matplot_view_elev = max(-90.0, min(90.0, self._matplot_view_elev + float(delta_elev)))
-        if self._plot_mode() in {"3D", "Implicit"}:
-            self._redraw_plot()
-
-    def _handle_graph_arrow_key_event(self, watched, event) -> bool:
-        if event.type() != QEvent.Type.KeyPress:
-            return False
-        if watched not in (self.plot_stack, self.plot_widget, self.matplot_canvas, self.pyvista_widget):
-            return False
-        key_map = {
-            Qt.Key.Key_Left: (-15, 0),
-            Qt.Key.Key_Right: (15, 0),
-            Qt.Key.Key_Up: (0, 10),
-            Qt.Key.Key_Down: (0, -10),
-        }
-        step = key_map.get(event.key())
-        if step is None:
-            return False
-        self._nudge_graph_camera_view(*step)
-        event.accept()
-        return True
+    def _toggle_paired_graph_camera_view(self, pair_key: str, first_view: str, second_view: str):
+        current = self._paired_camera_view_next.get(pair_key, first_view)
+        next_view = second_view if current == first_view else first_view
+        self._paired_camera_view_next[pair_key] = next_view
+        self._set_graph_camera_view(current)
 
     def _set_dialog_style(self):
         self.setStyleSheet(
@@ -1318,8 +1234,7 @@ class AdvancedEquationDialog(QDialog):
                 border-color: #16A34A;
                 color: #166534;
             }
-            QWidget#AdvancedGraphViewCluster,
-            QWidget#AdvancedGraphArrowCluster {
+            QWidget#AdvancedGraphViewCluster {
                 background: transparent;
                 border: none;
             }

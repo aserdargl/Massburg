@@ -319,16 +319,29 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("def _is_plot_file_button", source)
         self.assertNotIn("plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)", source)
 
-    def test_graph_view_buttons_live_on_plot_bottom_right(self):
+    def test_graph_view_buttons_live_on_plot_right_side(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
         self.assertIn('self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")', source)
         self.assertIn("self.plot_camera_toolbar = QFrame()", source)
         self.assertIn("self.plot_camera_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)", source)
+        self.assertIn("plot_camera_buttons = QVBoxLayout(self.plot_camera_toolbar)", source)
         self.assertIn("plot_camera_buttons.addWidget(self.graph_view_cluster)", source)
-        self.assertIn("plot_camera_buttons.addLayout(self._build_graph_detail_toolbar())", source)
-        self.assertIn("plot_camera_buttons.addWidget(self.graph_arrow_cluster)", source)
-        self.assertIn("plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight)", source)
+        self.assertIn("plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)", source)
+        graph_view_block = source[source.index("def _build_graph_view_cluster"):source.index("def _make_graph_toolbar_button")]
+        for label in ('"TB"', '"RL"', '"ISO"'):
+            self.assertIn(label, graph_view_block)
+        self.assertIn("def _toggle_paired_graph_camera_view", source)
+        self.assertNotIn("plot_camera_buttons.addLayout(self._build_graph_detail_toolbar())", source)
+        self.assertNotIn("plot_camera_buttons.addWidget(self.graph_arrow_cluster)", source)
+        self.assertNotIn("def _build_graph_detail_toolbar", source)
+        self.assertNotIn("def _build_graph_arrow_cluster", source)
+        self.assertNotIn("def _graph_arrow_icon", source)
+        self.assertNotIn("def _handle_graph_arrow_key_event", source)
+        self.assertNotIn("def _nudge_graph_camera_view", source)
+        self.assertNotIn("installEventFilter(self)", source)
+        self.assertNotIn("btn_fit_view", source)
+        self.assertNotIn("btn_reset_view", source)
         self.assertNotIn("graph_control_row.addWidget(self.graph_view_cluster", source)
         self.assertNotIn("graph_help_block.addLayout(graph_control_row)", source)
         self.assertNotIn("toolbar.addStretch(1)", source)
