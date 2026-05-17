@@ -1517,6 +1517,23 @@ class AdvancedEquationDialog(QDialog):
                 border-color: #16A34A;
                 color: #166534;
             }
+            QPushButton#EquationDomainButton {
+                background: #F8FBFF;
+                border: 1px solid #8EA6C1;
+                border-radius: 4px;
+                color: #18324B;
+                padding: 0;
+                font-size: 8pt;
+                font-weight: 600;
+            }
+            QPushButton#EquationDomainButton:hover {
+                background: #EAF4FF;
+                border-color: #5F8FBE;
+            }
+            QPushButton#EquationDomainButton:pressed {
+                background: #D7E5F3;
+                border-color: #476F9B;
+            }
             QWidget#AdvancedGraphViewCluster {
                 background: rgba(255, 255, 255, 96);
                 border: 1px solid #D7E3EE;
@@ -1674,10 +1691,10 @@ class AdvancedEquationDialog(QDialog):
         minimum_inclusive_item = self._make_equation_bound_item(True, lower=True)
         maximum_inclusive_item = self._make_equation_bound_item(True, lower=False)
         color = self._color_to_rgba_text(self._default_equation_color(row))
-        domain_button = QPushButton("All")
-        domain_button.setObjectName("GeometryPreviewObjectButton")
+        domain_button = QPushButton("Set")
+        domain_button.setObjectName("EquationDomainButton")
         domain_button.setProperty("buttonStyleId", "EquationDomainButton")
-        domain_button.setFixedSize(58, 25)
+        domain_button.setFixedSize(52, 21)
         domain_button.setToolTip("Set x/y/z Min-Max domain for this implicit equation")
         domain_button.clicked.connect(lambda _checked=False, selected_row=row: self._show_equation_domain_dialog(selected_row))
         name_item = QTableWidgetItem(str(label or f"F(x{row})"))
@@ -1762,7 +1779,7 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _show_equation_domain_dialog(self, row: int):
-        dialog = EquationDomainDialog(self._equation_domain(row), self)
+        dialog = EquationDomainDialog(self._equation_domain(row) or self._default_equation_domain(), self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         self._set_equation_domain(row, dialog.selected_domain())
@@ -1775,9 +1792,22 @@ class AdvancedEquationDialog(QDialog):
             name_item.setData(EQ_ROLE_DOMAIN, clean_domain)
         button = self.equation_table.cellWidget(row, EQ_COL_DOMAIN)
         if isinstance(button, QPushButton):
-            text = "Set" if clean_domain else "All"
-            button.setText(text)
+            button.setText("Set")
             button.setToolTip(self._equation_domain_tooltip(clean_domain))
+
+    def _default_equation_domain(self) -> dict:
+        defaults: dict[str, dict[str, float]] = {}
+        for row in range(self.variable_table.rowCount()):
+            axis = self._variable_name_at(row).strip().lower()
+            if axis not in {"x", "y", "z"} or axis in defaults:
+                continue
+            minimum, maximum, _current = self._row_values(row)
+            if minimum > maximum:
+                minimum, maximum = maximum, minimum
+            defaults[axis] = {"min": float(minimum), "max": float(maximum)}
+        for axis in ("x", "y", "z"):
+            defaults.setdefault(axis, {"min": -10.0, "max": 10.0})
+        return defaults
 
     @staticmethod
     def _clean_equation_domain(domain: dict | None) -> dict:
