@@ -188,7 +188,10 @@ class StandaloneAppTest(unittest.TestCase):
         ]
         file_positions = [plot_toolbar_block.index(name) for name in expected_file_order]
         self.assertEqual(file_positions, sorted(file_positions))
-        self.assertIn("Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight", source)
+        self.assertIn("plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)", source)
+        self.assertIn("QWidget#AdvancedPlotFileToolbar {\n                background: transparent;", source)
+        self.assertIn("QWidget#AdvancedPlotCameraToolbar {\n                background: rgba(255, 255, 255, 210);", source)
+        self.assertNotIn("plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)", source)
 
     def test_graph_view_buttons_live_on_plot_bottom_right(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")

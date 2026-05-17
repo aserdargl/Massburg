@@ -573,7 +573,7 @@ class AdvancedEquationDialog(QDialog):
         plot_file_buttons.addWidget(self.btn_open_advanced)
         plot_file_buttons.addWidget(self.btn_save_advanced)
         plot_file_buttons.addWidget(self.btn_save_advanced_as)
-        plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+        plot_area_layout.addWidget(self.plot_file_toolbar, 0, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
         self.plot_camera_toolbar = QWidget()
         self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")
@@ -1027,7 +1027,10 @@ class AdvancedEquationDialog(QDialog):
                 background: transparent;
                 border: none;
             }
-            QWidget#AdvancedPlotFileToolbar,
+            QWidget#AdvancedPlotFileToolbar {
+                background: transparent;
+                border: none;
+            }
             QWidget#AdvancedPlotCameraToolbar {
                 background: rgba(255, 255, 255, 210);
                 border: 1px solid #D7E3EE;
