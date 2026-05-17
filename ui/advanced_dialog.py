@@ -18,7 +18,7 @@ except Exception:
     pv = None
     QtInteractor = None
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QBrush, QColor, QFont, QValidator
+from PyQt6.QtGui import QBrush, QColor, QFont, QKeyEvent, QValidator
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
@@ -478,11 +478,26 @@ class AdvancedEquationDialog(QDialog):
         self._matplot_view_elev = 26
         self._matplot_view_azim = -55
         self._build_ui()
+        self._disable_button_default_activation()
         self._set_dialog_style()
         self._register_button_settings_targets()
         self._apply_button_settings()
         self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))
         self._schedule_redraw()
+
+    def _disable_button_default_activation(self):
+        for button in self.findChildren(QPushButton):
+            button.setAutoDefault(False)
+            button.setDefault(False)
+
+    def keyPressEvent(self, event: QKeyEvent):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            focus = self.focusWidget()
+            if focus is not None and not isinstance(focus, QPushButton):
+                focus.clearFocus()
+                event.accept()
+                return
+        super().keyPressEvent(event)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
