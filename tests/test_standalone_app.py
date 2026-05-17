@@ -100,7 +100,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("background: #E5E7EB", source)
         self.assertIn("QPushButton#GeometryPreviewObjectButton:pressed", source)
         self.assertIn("qlineargradient", source)
-        self.assertNotIn("border-bottom: 2px solid #71889C", source)
+        default_style = source[source.index("def _set_dialog_style"):source.index("def _add_variable_row")]
+        self.assertNotIn("border-bottom: 2px solid #71889C", default_style)
 
     def test_slider_redraw_preserves_view_and_point_toggle_is_central(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
@@ -137,6 +138,22 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("for row in range(self.equation_table.rowCount()):", source)
         self.assertIn("opacity=opacity * (0.66 if visible_count > 1 else 0.92)", source)
         self.assertIn("alpha=alpha * self._equation_alpha_ratio(index)", source)
+
+    def test_button_settings_context_menu_persists_user_file(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+
+        self.assertIn("class ButtonSettingsDialog", source)
+        self.assertIn('menu.addAction("Settings")', source)
+        self.assertIn("button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)", source)
+        self.assertIn('return Path(__file__).resolve().parents[1] / "massburg_button_settings.json"', source)
+        self.assertIn('"width": int(self.width_spin.value())', source)
+        self.assertIn('"height": int(self.height_spin.value())', source)
+        self.assertIn('"bg_color": self._bg_color', source)
+        self.assertIn('"effect_3d_enabled": bool(self.effect_3d.isChecked())', source)
+        self.assertIn("QGraphicsDropShadowEffect", source)
+        self.assertNotIn("button.text()]", source)
+        self.assertIn("massburg_button_settings.json", gitignore)
 
 
 if __name__ == "__main__":

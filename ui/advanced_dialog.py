@@ -28,12 +28,15 @@ from PyQt6.QtWidgets import (
     QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
+    QFormLayout,
     QFrame,
+    QGraphicsDropShadowEffect,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMenu,
     QMessageBox,
     QPushButton,
     QSizePolicy,
@@ -199,6 +202,79 @@ class EquationColorDialog(QDialog):
         return bool(self._apply_to_all or self.apply_all_check.isChecked())
 
 
+class ButtonSettingsDialog(QDialog):
+    def __init__(self, button: QPushButton, entry: dict, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Button Settings")
+        self.setObjectName("ButtonSettingsDialog")
+        self._bg_color = str(entry.get("bg_color") or "#E5E7EB")
+        self._text_color = str(entry.get("text_color") or "#111827")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(6)
+
+        form = QFormLayout()
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(5)
+        self.text_edit = QLineEdit(str(entry.get("text") if entry.get("text") is not None else button.text()))
+        self.width_spin = QSpinBox()
+        self.width_spin.setRange(20, 220)
+        self.width_spin.setValue(int(entry.get("width") or button.width() or 70))
+        self.height_spin = QSpinBox()
+        self.height_spin.setRange(20, 80)
+        self.height_spin.setValue(int(entry.get("height") or button.height() or 25))
+        self.effect_3d = QCheckBox("3D effect")
+        self.effect_3d.setChecked(bool(entry.get("effect_3d_enabled", False)))
+        self.bg_button = QPushButton("Background")
+        self.bg_button.clicked.connect(self._choose_bg_color)
+        self.text_button = QPushButton("Text")
+        self.text_button.clicked.connect(self._choose_text_color)
+        form.addRow("Name", self.text_edit)
+        form.addRow("Width", self.width_spin)
+        form.addRow("Height", self.height_spin)
+        form.addRow("Color", self.bg_button)
+        form.addRow("Text color", self.text_button)
+        form.addRow("", self.effect_3d)
+        layout.addLayout(form)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self._refresh_color_buttons()
+
+    def _refresh_color_buttons(self):
+        for button, color in ((self.bg_button, self._bg_color), (self.text_button, self._text_color)):
+            qcolor = QColor(color)
+            if not qcolor.isValid():
+                qcolor = QColor("#E5E7EB")
+            text = "#111827" if 0.299 * qcolor.red() + 0.587 * qcolor.green() + 0.114 * qcolor.blue() > 150 else "#FFFFFF"
+            button.setStyleSheet(f"QPushButton {{ background: {qcolor.name()}; color: {text}; }}")
+
+    def _choose_bg_color(self):
+        color = QColorDialog.getColor(QColor(self._bg_color), self, "Button color")
+        if color.isValid():
+            self._bg_color = color.name()
+            self._refresh_color_buttons()
+
+    def _choose_text_color(self):
+        color = QColorDialog.getColor(QColor(self._text_color), self, "Button text color")
+        if color.isValid():
+            self._text_color = color.name()
+            self._refresh_color_buttons()
+
+    def style_entry(self) -> dict:
+        return {
+            "text": self.text_edit.text(),
+            "width": int(self.width_spin.value()),
+            "height": int(self.height_spin.value()),
+            "bg_color": self._bg_color,
+            "text_color": self._text_color,
+            "effect_3d_enabled": bool(self.effect_3d.isChecked()),
+        }
+
+
 class AdvancedEquationDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
@@ -209,10 +285,13 @@ class AdvancedEquationDialog(QDialog):
         self.setMinimumSize(900, 520)
         self._syncing_controls = False
         self._preserve_plot_view_on_redraw = False
+        self._button_styles = self._load_button_styles()
         self._matplot_view_elev = 26
         self._matplot_view_azim = -55
         self._build_ui()
         self._set_dialog_style()
+        self._register_button_settings_targets()
+        self._apply_button_settings()
         self._add_variable_row("x", -10.0, 10.0, 0.0)
         self._load_saved_advanced_state()
         self._schedule_redraw()
@@ -467,6 +546,134 @@ class AdvancedEquationDialog(QDialog):
         if self._handle_graph_arrow_key_event(watched, event):
             return True
         return super().eventFilter(watched, event)
+
+    @staticmethod
+    def _button_settings_path() -> Path:
+        return Path(__file__).resolve().parents[1] / "massburg_button_settings.json"
+
+    def _load_button_styles(self) -> dict:
+        path = self._button_settings_path()
+        if not path.exists():
+            return {}
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        return payload if isinstance(payload, dict) else {}
+
+    def _save_button_styles(self):
+        try:
+            self._button_settings_path().write_text(json.dumps(self._button_styles, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception as exc:
+            self.status.setText(f"Button settings save failed: {exc}")
+
+    def _button_style_segment(self, widget: QWidget) -> str:
+        name = str(widget.objectName() or widget.metaObject().className())
+        parent = widget.parentWidget()
+        if parent is None:
+            return name
+        same = [
+            child
+            for child in parent.findChildren(type(widget), options=Qt.FindChildOption.FindDirectChildrenOnly)
+            if str(child.objectName() or child.metaObject().className()) == str(widget.objectName() or widget.metaObject().className())
+        ]
+        if len(same) > 1:
+            name = f"{name}_{same.index(widget) + 1}"
+        return name
+
+    def _button_style_key(self, button: QPushButton) -> str:
+        parts = []
+        current = button
+        while current is not None and current is not self:
+            parts.append(self._button_style_segment(current))
+            current = current.parentWidget()
+        return "AdvancedEquationDialog::" + "/".join(reversed(parts))
+
+    def _register_button_settings_targets(self):
+        for button in self.findChildren(QPushButton):
+            if button.window() is not self or button.objectName() in {"qt_colorpicker_button"}:
+                continue
+            button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            try:
+                button.customContextMenuRequested.disconnect()
+            except TypeError:
+                pass
+            button.customContextMenuRequested.connect(lambda point, target=button: self._show_button_settings_menu(target, point))
+
+    def _show_button_settings_menu(self, button: QPushButton, point):
+        menu = QMenu(button)
+        settings_action = menu.addAction("Settings")
+        action = menu.exec(button.mapToGlobal(point))
+        if action is settings_action:
+            self._open_button_settings(button)
+
+    def _open_button_settings(self, button: QPushButton):
+        key = self._button_style_key(button)
+        entry = dict(self._button_styles.get(key, {}))
+        dialog = ButtonSettingsDialog(button, entry, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self._button_styles[key] = dialog.style_entry()
+        self._save_button_styles()
+        self._apply_button_settings()
+        self.status.setText("Button settings saved.")
+
+    def _button_style_sheet(self, button: QPushButton, entry: dict) -> str:
+        object_name = button.objectName()
+        selector = f"QPushButton#{object_name}" if object_name else "QPushButton"
+        bg = str(entry.get("bg_color") or "#E5E7EB")
+        text = str(entry.get("text_color") or "#111827")
+        if bool(entry.get("effect_3d_enabled", False)):
+            return f"""
+                {selector} {{
+                    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:0.55 {bg}, stop:1 #C7D2DE);
+                    border-top: 1px solid #FFFFFF;
+                    border-left: 1px solid #D9E6F2;
+                    border-right: 1px solid #8EA5B8;
+                    border-bottom: 2px solid #71889C;
+                    border-radius: 5px;
+                    color: {text};
+                    padding: 0;
+                }}
+                {selector}:pressed {{
+                    background: {bg};
+                    border-top: 2px solid #71889C;
+                    border-bottom: 1px solid #FFFFFF;
+                }}
+            """
+        return f"""
+            {selector} {{
+                background: {bg};
+                border: 1px solid #9CA3AF;
+                border-radius: 5px;
+                color: {text};
+                padding: 0;
+            }}
+            {selector}:hover {{
+                border-color: #6B7280;
+            }}
+        """
+
+    def _apply_button_settings(self):
+        for button in self.findChildren(QPushButton):
+            key = self._button_style_key(button)
+            entry = self._button_styles.get(key)
+            if not isinstance(entry, dict):
+                continue
+            if "text" in entry:
+                button.setText(str(entry.get("text") or ""))
+            width = max(20, min(220, int(entry.get("width") or button.width() or 70)))
+            height = max(20, min(80, int(entry.get("height") or button.height() or 25)))
+            button.setFixedSize(width, height)
+            button.setStyleSheet(self._button_style_sheet(button, entry))
+            if bool(entry.get("effect_3d_enabled", False)):
+                shadow = QGraphicsDropShadowEffect(button)
+                shadow.setBlurRadius(10)
+                shadow.setOffset(0, 2)
+                shadow.setColor(QColor(15, 23, 42, 70))
+                button.setGraphicsEffect(shadow)
+            else:
+                button.setGraphicsEffect(None)
 
     def _build_graph_mode_toolbar(self) -> QHBoxLayout:
         toolbar = QHBoxLayout()
