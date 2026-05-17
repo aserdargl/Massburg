@@ -2331,17 +2331,17 @@ class AdvancedEquationDialog(QDialog):
             xtitle=first_result.x_name,
             ytitle=first_result.y_name,
             ztitle="F(x)",
-            color="#334155",
+            color="#64748B",
             grid="back",
             location="outer",
-            font_size=10,
+            font_size=9,
         )
         plotter.add_axes(
             xlabel=first_result.x_name,
             ylabel=first_result.y_name,
             zlabel="F(x)",
-            color="#0F172A",
-            line_width=2,
+            color="#475569",
+            line_width=1,
         )
         self._add_pyvista_scene_axes(plotter)
         self._apply_pyvista_camera()
@@ -2421,17 +2421,17 @@ class AdvancedEquationDialog(QDialog):
             xtitle=result.x_name,
             ytitle=result.y_name,
             ztitle=result.z_name,
-            color="#334155",
+            color="#64748B",
             grid="back",
             location="outer",
-            font_size=10,
+            font_size=9,
         )
         plotter.add_axes(
             xlabel=result.x_name,
             ylabel=result.y_name,
             zlabel=result.z_name,
-            color="#0F172A",
-            line_width=2,
+            color="#475569",
+            line_width=1,
         )
         self._add_pyvista_scene_axes(plotter)
         self._apply_pyvista_camera()
@@ -2444,7 +2444,7 @@ class AdvancedEquationDialog(QDialog):
     @staticmethod
     def _add_pyvista_scene_axes(plotter):
         try:
-            plotter.add_bounding_box(color="#0F172A", line_width=2)
+            plotter.add_bounding_box(color="#94A3B8", line_width=0.8)
         except Exception:
             return
 
