@@ -424,6 +424,9 @@ class AdvancedEquationDialog(QDialog):
         self.btn_remove_equation.clicked.connect(self._remove_selected_equation)
         equation_buttons.addWidget(self.btn_add_equation)
         equation_buttons.addWidget(self.btn_remove_equation)
+        equation_buttons.addWidget(self.btn_angle_degree)
+        equation_buttons.addWidget(self.btn_angle_radian)
+        equation_buttons.addWidget(self.btn_angle_gradian)
         equation_buttons.addStretch(1)
         equation_buttons.addWidget(self.btn_generate_graph)
         equation_row.addLayout(equation_buttons)
@@ -878,10 +881,6 @@ class AdvancedEquationDialog(QDialog):
         row.addWidget(self.btn_pyvista_engine)
         row.addSpacing(10)
         row.addWidget(self.btn_show_point)
-        row.addSpacing(10)
-        row.addWidget(self.btn_angle_degree)
-        row.addWidget(self.btn_angle_radian)
-        row.addWidget(self.btn_angle_gradian)
         row.addStretch(1)
         return toolbar
 
