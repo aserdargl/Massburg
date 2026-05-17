@@ -200,6 +200,7 @@ class AdvancedRenderMixin:
         point_context = {}
         show_point = self._show_graph_point()
         skipped_parts = []
+        surface_grids = []
         for index, (label, expression) in enumerate(equations):
             try:
                 equation_variables = self._variables_for_equation_domain(variables, self._equation_domain(index))
@@ -231,11 +232,22 @@ class AdvancedRenderMixin:
             if first_result is None:
                 first_result = result
             color = self._equation_rgb_color(index)
+            surface_grids.append(
+                {
+                    "index": index,
+                    "label": label,
+                    "role": self._equation_stl_role(index),
+                    "color": color,
+                    "x_grid": result.x_grid,
+                    "y_grid": result.y_grid,
+                    "z_grid": filtered_z_values,
+                }
+            )
             grid = pv.StructuredGrid(result.x_grid, result.y_grid, filtered_z_values)
             plotter.add_mesh(
                 grid,
                 color=color,
-                opacity=1.0,
+                opacity=0.72 if self._surface_fill_preview_enabled(surface_grids) else 1.0,
                 smooth_shading=True,
                 show_edges=True,
                 edge_color="#CBD5E1",
@@ -256,6 +268,7 @@ class AdvancedRenderMixin:
                     always_visible=True,
                 )
             status_parts.append(f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, z={result.point_z:.4g}, {self._equation_range_text(index)}")
+        preview_count = self._add_pyvista_surface_fill_preview(plotter, surface_grids, skipped_parts)
         if first_result is None:
             plotter.render()
             self.status.setText("No visible equations." + (f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""))
@@ -279,7 +292,8 @@ class AdvancedRenderMixin:
         self._add_pyvista_scene_axes(plotter)
         self._apply_pyvista_camera(previous_camera=previous_camera)
         plotter.render()
-        self.status.setText(" | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
+        fill_status = [f"Fill preview: {preview_count} volume(s)"] if preview_count else []
+        self.status.setText(" | ".join([*status_parts, *fill_status, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
     def _redraw_pyvista_implicit(self, variables: list[AdvancedVariable], *, preserve_view: bool = False):
         self.plot_stack.setCurrentWidget(self.pyvista_widget)
@@ -545,6 +559,7 @@ class AdvancedRenderMixin:
         point_context = {}
         show_point = self._show_graph_point()
         skipped_parts = []
+        surface_grids = []
         for index, (label, expression) in enumerate(equations):
             try:
                 equation_variables = self._variables_for_equation_domain(variables, self._equation_domain(index))
@@ -576,6 +591,17 @@ class AdvancedRenderMixin:
             if first_result is None:
                 first_result = result
             color = self._equation_matplotlib_rgba(index)
+            surface_grids.append(
+                {
+                    "index": index,
+                    "label": label,
+                    "role": self._equation_stl_role(index),
+                    "color": color,
+                    "x_grid": result.x_grid,
+                    "y_grid": result.y_grid,
+                    "z_grid": filtered_z_values,
+                }
+            )
             surface_kwargs = {"color": color} if len(equations) > 1 else {"cmap": "viridis"}
             axes.plot_surface(
                 result.x_grid,
@@ -593,6 +619,7 @@ class AdvancedRenderMixin:
             if show_point and bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
                 self._draw_visible_surface_point(axes, result, filtered_z_values, point_label, color=color, offset_index=index)
             status_parts.append(f"{point_label}, {self._equation_range_text(index)}")
+        preview_count = self._add_matplot_surface_fill_preview(axes, surface_grids)
         if first_result is None:
             self.matplot_canvas.draw_idle()
             if preserve_view:
@@ -623,7 +650,191 @@ class AdvancedRenderMixin:
         self.matplot_canvas.draw_idle()
         if preserve_view:
             self.matplot_canvas.setUpdatesEnabled(True)
-        self.status.setText(" | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
+        fill_status = [f"Fill preview: {preview_count} volume(s)"] if preview_count else []
+        self.status.setText(" | ".join([*status_parts, *fill_status, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
+
+    def _surface_fill_preview_enabled(self, surface_grids: list[dict]) -> bool:
+        if bool(getattr(self, "_stl_fill_between", False)):
+            return True
+        roles = {str(surface.get("role") or "auto").lower() for surface in surface_grids}
+        return "lower" in roles and "upper" in roles
+
+    def _surface_fill_preview_pairs(self, surface_grids: list[dict]) -> list[dict]:
+        if not surface_grids or not self._surface_fill_preview_enabled(surface_grids):
+            return []
+        pairs: list[dict] = []
+        lower_surfaces = [surface for surface in surface_grids if surface.get("role") == "lower"]
+        upper_surfaces = [surface for surface in surface_grids if surface.get("role") == "upper"]
+        if lower_surfaces or upper_surfaces:
+            for pair_index in range(min(len(lower_surfaces), len(upper_surfaces))):
+                lower_surface = lower_surfaces[pair_index]
+                upper_surface = upper_surfaces[pair_index]
+                if np.asarray(lower_surface["z_grid"]).shape != np.asarray(upper_surface["z_grid"]).shape:
+                    continue
+                pairs.append(
+                    {
+                        "label": f"{lower_surface['label']} - {upper_surface['label']}",
+                        "color": upper_surface.get("color") or lower_surface.get("color") or "#64748B",
+                        "x_grid": lower_surface["x_grid"],
+                        "y_grid": lower_surface["y_grid"],
+                        "lower_z": np.minimum(lower_surface["z_grid"], upper_surface["z_grid"]),
+                        "upper_z": np.maximum(lower_surface["z_grid"], upper_surface["z_grid"]),
+                    }
+                )
+            return pairs
+
+        if not bool(getattr(self, "_stl_fill_between", False)):
+            return []
+        thickness = max(0.0, float(getattr(self, "_stl_thickness", 0.0)))
+        if thickness > 0:
+            half = thickness / 2.0
+            for surface in surface_grids:
+                z_grid = surface["z_grid"]
+                pairs.append(
+                    {
+                        "label": surface["label"],
+                        "color": surface.get("color") or "#64748B",
+                        "x_grid": surface["x_grid"],
+                        "y_grid": surface["y_grid"],
+                        "lower_z": z_grid - half,
+                        "upper_z": z_grid + half,
+                    }
+                )
+            return pairs
+
+        for pair_index in range(0, len(surface_grids) - 1, 2):
+            first_surface = surface_grids[pair_index]
+            second_surface = surface_grids[pair_index + 1]
+            if np.asarray(first_surface["z_grid"]).shape != np.asarray(second_surface["z_grid"]).shape:
+                continue
+            pairs.append(
+                {
+                    "label": f"{first_surface['label']} - {second_surface['label']}",
+                    "color": second_surface.get("color") or first_surface.get("color") or "#64748B",
+                    "x_grid": first_surface["x_grid"],
+                    "y_grid": first_surface["y_grid"],
+                    "lower_z": np.minimum(first_surface["z_grid"], second_surface["z_grid"]),
+                    "upper_z": np.maximum(first_surface["z_grid"], second_surface["z_grid"]),
+                }
+            )
+        return pairs
+
+    def _add_pyvista_surface_fill_preview(self, plotter, surface_grids: list[dict], skipped_parts: list[str]) -> int:
+        if pv is None:
+            return 0
+        added = 0
+        for pair in self._surface_fill_preview_pairs(surface_grids):
+            try:
+                mesh = self._surface_grids_to_filled_stl_mesh(
+                    pair["x_grid"],
+                    pair["y_grid"],
+                    pair["lower_z"],
+                    pair["upper_z"],
+                )
+                if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                    continue
+                plotter.add_mesh(
+                    mesh,
+                    color=pair.get("color") or "#64748B",
+                    opacity=0.22,
+                    smooth_shading=True,
+                    show_edges=True,
+                    edge_color="#334155",
+                    line_width=0.45,
+                    ambient=0.34,
+                    diffuse=0.72,
+                )
+                if bool(getattr(self, "_show_infill_preview", False)):
+                    infill = self._pyvista_surface_infill_lines(pair["x_grid"], pair["y_grid"], pair["lower_z"], pair["upper_z"])
+                    if infill is not None and getattr(infill, "n_points", 0) > 0:
+                        plotter.add_mesh(infill, color="#0F172A", opacity=0.45, line_width=1.2)
+                added += 1
+            except Exception as exc:
+                skipped_parts.append(f"{pair.get('label', 'Fill preview')}: {exc}")
+        return added
+
+    @staticmethod
+    def _pyvista_surface_infill_lines(x_grid: np.ndarray, y_grid: np.ndarray, lower_z: np.ndarray, upper_z: np.ndarray):
+        valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(lower_z) & np.isfinite(upper_z)
+        if valid.shape[0] < 2 or valid.shape[1] < 2:
+            return None
+        rows, columns = valid.shape
+        step_i = max(2, rows // 8)
+        step_j = max(2, columns // 8)
+        points = []
+        lines = []
+        for i in range(0, rows, step_i):
+            for j in range(0, columns, step_j):
+                if not bool(valid[i, j]):
+                    continue
+                start = len(points)
+                points.append((float(x_grid[i, j]), float(y_grid[i, j]), float(lower_z[i, j])))
+                points.append((float(x_grid[i, j]), float(y_grid[i, j]), float(upper_z[i, j])))
+                lines.extend([2, start, start + 1])
+        if not points:
+            return None
+        return pv.PolyData(np.asarray(points, dtype=float), np.asarray(lines, dtype=np.int64))
+
+    def _add_matplot_surface_fill_preview(self, axes, surface_grids: list[dict]) -> int:
+        added = 0
+        for pair in self._surface_fill_preview_pairs(surface_grids):
+            color = pair.get("color") or "#64748B"
+            x_grid = np.asarray(pair["x_grid"], dtype=float)
+            y_grid = np.asarray(pair["y_grid"], dtype=float)
+            lower_z = np.asarray(pair["lower_z"], dtype=float)
+            upper_z = np.asarray(pair["upper_z"], dtype=float)
+            valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(lower_z) & np.isfinite(upper_z)
+            if valid.shape[0] < 2 or valid.shape[1] < 2 or not valid.any():
+                continue
+            lower_plot = np.where(valid, lower_z, np.nan)
+            upper_plot = np.where(valid, upper_z, np.nan)
+            axes.plot_surface(x_grid, y_grid, lower_plot, color=color, alpha=0.18, edgecolor="#334155", linewidth=0.12)
+            axes.plot_surface(x_grid, y_grid, upper_plot, color=color, alpha=0.18, edgecolor="#334155", linewidth=0.12)
+            self._plot_matplot_fill_walls(axes, x_grid, y_grid, lower_plot, upper_plot, color)
+            if bool(getattr(self, "_show_infill_preview", False)):
+                self._plot_matplot_infill_lines(axes, x_grid, y_grid, lower_plot, upper_plot)
+            added += 1
+        return added
+
+    def _set_infill_preview_enabled(self, enabled: bool):
+        self._show_infill_preview = bool(enabled)
+        self._schedule_redraw(preserve_view=True)
+
+    @staticmethod
+    def _plot_matplot_fill_walls(axes, x_grid: np.ndarray, y_grid: np.ndarray, lower_z: np.ndarray, upper_z: np.ndarray, color):
+        wall_indices = (
+            (0, slice(None)),
+            (-1, slice(None)),
+            (slice(None), 0),
+            (slice(None), -1),
+        )
+        for row_index, column_index in wall_indices:
+            x_edge = np.asarray(x_grid[row_index, column_index], dtype=float)
+            y_edge = np.asarray(y_grid[row_index, column_index], dtype=float)
+            lower_edge = np.asarray(lower_z[row_index, column_index], dtype=float)
+            upper_edge = np.asarray(upper_z[row_index, column_index], dtype=float)
+            x_wall = np.vstack((x_edge, x_edge))
+            y_wall = np.vstack((y_edge, y_edge))
+            z_wall = np.vstack((lower_edge, upper_edge))
+            axes.plot_surface(x_wall, y_wall, z_wall, color=color, alpha=0.20, edgecolor="#334155", linewidth=0.12)
+
+    @staticmethod
+    def _plot_matplot_infill_lines(axes, x_grid: np.ndarray, y_grid: np.ndarray, lower_z: np.ndarray, upper_z: np.ndarray):
+        valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(lower_z) & np.isfinite(upper_z)
+        rows, columns = valid.shape
+        step_i = max(2, rows // 8)
+        step_j = max(2, columns // 8)
+        for i in range(0, rows, step_i):
+            for j in range(0, columns, step_j):
+                if bool(valid[i, j]):
+                    axes.plot(
+                        [x_grid[i, j], x_grid[i, j]],
+                        [y_grid[i, j], y_grid[i, j]],
+                        [lower_z[i, j], upper_z[i, j]],
+                        color="#0F172A",
+                        linewidth=0.45,
+                        alpha=0.45,
+                    )
 
     def _draw_visible_surface_point(self, axes, result, z_values, point_label: str, *, color: str = "#DC2626", offset_index: int = 0):
         finite_z = z_values[np.isfinite(z_values)]

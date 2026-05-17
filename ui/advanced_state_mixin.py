@@ -128,6 +128,7 @@ class AdvancedStateMixin:
             "plot_mode": self._plot_mode(),
             "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
             "show_point": self._show_graph_point(),
+            "show_infill_preview": bool(getattr(self, "_show_infill_preview", False)),
             "precision": self._global_precision(),
             "shared_domain": {
                 "axes": sorted(self._shared_domain_axes),
@@ -432,6 +433,9 @@ class AdvancedStateMixin:
             self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
             self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
             self.btn_show_point.setChecked(bool(payload.get("show_point", True)))
+            self._show_infill_preview = bool(payload.get("show_infill_preview", getattr(self, "_show_infill_preview", False)))
+            if hasattr(self, "btn_infill_preview"):
+                self.btn_infill_preview.setChecked(self._show_infill_preview)
             try:
                 self.global_precision_stepper.setValue(max(0, min(12, int(payload.get("precision", 0) or 0))))
             except (TypeError, ValueError):

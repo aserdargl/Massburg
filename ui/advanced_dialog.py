@@ -154,6 +154,7 @@ class AdvancedEquationDialog(
         self._stl_watertight = True
         self._stl_resolution = 70
         self._stl_fill_between = False
+        self._show_infill_preview = False
         self._build_ui()
         self._disable_button_default_activation()
         self._set_dialog_style()
