@@ -58,6 +58,14 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('variable.get("precision", 0)', source)
         self.assertIn('equation.get("range_precision", 0)', source)
 
+    def test_implicit_default_uses_mathematical_function_label(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+        defaults = source[source.index('"Implicit": {'):source.index('"Parametric Curve": {')]
+
+        self.assertIn('"label": "F(x,y,z)"', defaults)
+        self.assertNotIn('"label": "Gyroid(x,y,z)"', defaults)
+        self.assertIn('"expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)"', defaults)
+
     def test_stepper_style_draws_visible_arrows_without_svg_assets(self):
         from widgets import plotter_stepper_style_sheet
 

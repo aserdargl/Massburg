@@ -109,7 +109,7 @@ ADVANCED_EXAMPLE_DEFAULTS = {
         "plot_mode": "3D",
     },
     "Implicit": {
-        "equations": [{"label": "Gyroid(x,y,z)", "expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", "range_min": -10.0, "range_max": 10.0}],
+        "equations": [{"label": "F(x,y,z)", "expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", "range_min": -10.0, "range_max": 10.0}],
         "variables": [
             {"name": "x", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
             {"name": "y", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
