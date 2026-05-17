@@ -1279,6 +1279,9 @@ class AdvancedEquationDialog(QDialog):
             layout.addWidget(button)
         self.implicit_resolution_buttons["Med"].setChecked(True)
         self.implicit_resolution_group.buttonClicked.connect(lambda _button: self._schedule_redraw())
+        self.btn_export_implicit_stl = self._make_graph_toolbar_button("STL", 42, "Export implicit thickness as STL")
+        self.btn_export_implicit_stl.clicked.connect(self._export_implicit_stl)
+        layout.addWidget(self.btn_export_implicit_stl)
 
         layout.insertWidget(0, precision_label)
         layout.insertWidget(1, self.global_precision_stepper)
@@ -1292,6 +1295,7 @@ class AdvancedEquationDialog(QDialog):
             thickness_label,
             self.implicit_thickness_spin,
             *self.implicit_resolution_buttons.values(),
+            self.btn_export_implicit_stl,
         ]
         for widget in self._implicit_only_generate_widgets:
             widget.setVisible(False)
@@ -3344,6 +3348,140 @@ class AdvancedEquationDialog(QDialog):
             if button.isChecked():
                 return int(button.property("implicitResolution") or IMPLICIT_RESOLUTION_PRESETS["Med"])
         return IMPLICIT_RESOLUTION_PRESETS["Med"]
+
+    def _export_implicit_stl(self):
+        if self._plot_mode() != "Implicit":
+            self.status.setText("STL export is available for implicit equations.")
+            return
+        if pv is None:
+            self.status.setText("STL export needs PyVista.")
+            QMessageBox.warning(self, "Export STL", "PyVista is required for STL export.")
+            return
+        selected, _filter = QFileDialog.getSaveFileName(
+            self,
+            "Export Implicit STL",
+            str(Path(__file__).resolve().parents[1] / "implicit_surface.stl"),
+            "STL mesh (*.stl);;All files (*)",
+        )
+        if not selected:
+            return
+        path = Path(selected)
+        if path.suffix == "":
+            path = path.with_suffix(".stl")
+        try:
+            variables = self._variables()
+            mesh, warnings = self._build_implicit_stl_mesh(variables)
+            if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                raise ValueError("No exportable implicit mesh was generated.")
+            open_edges = self._mesh_open_edge_count(mesh)
+            if open_edges > 0:
+                warnings.append(f"Mesh has {open_edges} open boundary edges. It may not be watertight for 3D printing.")
+            if warnings:
+                response = QMessageBox.warning(
+                    self,
+                    "Export STL",
+                    "\n".join(warnings) + "\n\nExport anyway?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                if response != QMessageBox.StandardButton.Yes:
+                    self.status.setText("STL export canceled.")
+                    return
+            mesh.save(str(path))
+        except Exception as exc:
+            self.status.setText(f"STL export failed: {exc}")
+            QMessageBox.warning(self, "Export STL", str(exc))
+            return
+        self.status.setText(f"STL exported: {path.name}")
+
+    def _build_implicit_stl_mesh(self, variables: list[AdvancedVariable]):
+        visible_equations = self._visible_equation_rows()
+        if not visible_equations:
+            raise ValueError("No visible implicit equations.")
+        iso = float(self.implicit_iso_spin.value())
+        thickness = max(0.0, float(self.implicit_thickness_spin.value()))
+        if thickness <= 0:
+            warnings = ["Thickness is 0. Exporting a single iso surface may not create a closed/watertight STL."]
+        else:
+            warnings = []
+        meshes = []
+        skipped = []
+        for row, label, expression in visible_equations:
+            try:
+                domain = self._equation_domain(row)
+                implicit_variables = self._implicit_variables_for_domain(variables, domain)
+                result = evaluate_advanced_implicit(
+                    expression,
+                    implicit_variables,
+                    samples=self._implicit_resolution(),
+                    angle_unit=self._angle_unit(),
+                )
+                values = np.where(np.isfinite(result.values), result.values, np.nan)
+                values = self._apply_implicit_domain(values, result, domain)
+                finite_values = values[np.isfinite(values)]
+                if finite_values.size <= 0:
+                    raise ValueError("No finite implicit values in the current domain.")
+                grid = self._pyvista_implicit_grid(result, values)
+                mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, thickness)
+                if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                    raise ValueError("No mesh at the selected iso/thickness.")
+                meshes.append(mesh)
+            except Exception as exc:
+                skipped.append(f"{label}: {exc}")
+        if not meshes:
+            raise ValueError("No implicit mesh could be generated. " + (" | ".join(skipped) if skipped else ""))
+        if skipped:
+            warnings.append("Skipped equations: " + " | ".join(skipped))
+        combined = meshes[0]
+        for mesh in meshes[1:]:
+            combined = combined.merge(mesh)
+        combined = combined.triangulate().clean()
+        return combined, warnings
+
+    def _mesh_from_implicit_grid(self, grid, finite_values: np.ndarray, iso: float, thickness: float):
+        if thickness > 0:
+            lower = iso - thickness / 2.0
+            upper = iso + thickness / 2.0
+            if upper < float(np.nanmin(finite_values)) or lower > float(np.nanmax(finite_values)):
+                return None
+            volume = grid.threshold([lower, upper], scalars="F")
+            mesh = self._extract_volume_surface(volume).triangulate().clean()
+            return self._fill_mesh_holes(mesh)
+        if iso < float(np.nanmin(finite_values)) or iso > float(np.nanmax(finite_values)):
+            return None
+        mesh = grid.contour(isosurfaces=[float(iso)], scalars="F").triangulate().clean()
+        return self._fill_mesh_holes(mesh)
+
+    @staticmethod
+    def _extract_volume_surface(volume):
+        try:
+            return volume.extract_surface(algorithm="dataset_surface")
+        except TypeError:
+            return volume.extract_surface()
+
+    @staticmethod
+    def _fill_mesh_holes(mesh):
+        if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+            return mesh
+        try:
+            return mesh.fill_holes(1.0e9).clean()
+        except Exception:
+            return mesh
+
+    @staticmethod
+    def _mesh_open_edge_count(mesh) -> int:
+        if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+            return 0
+        try:
+            edges = mesh.extract_feature_edges(
+                boundary_edges=True,
+                feature_edges=False,
+                manifold_edges=False,
+                non_manifold_edges=False,
+            )
+            return int(getattr(edges, "n_cells", 0))
+        except Exception:
+            return 0
 
     def _redraw_pyvista_implicit(self, variables: list[AdvancedVariable], *, preserve_view: bool = False):
         self.plot_stack.setCurrentWidget(self.pyvista_widget)
