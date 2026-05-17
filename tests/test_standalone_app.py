@@ -77,15 +77,18 @@ class StandaloneAppTest(unittest.TestCase):
         for forbidden in ("btn_surface_preview", "btn_surface_detail", "surface_draw_group", "surface_mode"):
             self.assertNotIn(forbidden, source)
 
-    def test_buttons_have_raised_3d_style(self):
+    def test_buttons_use_dataprep_advanced_style(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
         self.assertIn("QPushButton#GeometryPreviewObjectButton", source)
         self.assertIn("QPushButton#ToolWarmButton", source)
-        self.assertIn("border-bottom: 2px solid #71889C", source)
+        self.assertIn("stop:0 #F9FAFB, stop:0.55 #E5E7EB, stop:1 #D1D5DB", source)
+        self.assertIn("border: 1px solid #9CA3AF", source)
+        self.assertIn("border: 1px solid #B7D4E8", source)
+        self.assertIn("background: #E5E7EB", source)
         self.assertIn("QPushButton#GeometryPreviewObjectButton:pressed", source)
-        self.assertIn("QPushButton#ToolWarmButton:pressed", source)
         self.assertIn("qlineargradient", source)
+        self.assertNotIn("border-bottom: 2px solid #71889C", source)
 
 
 if __name__ == "__main__":

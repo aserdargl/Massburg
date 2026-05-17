@@ -636,11 +636,8 @@ class AdvancedEquationDialog(QDialog):
                 border: none;
             }
             QPushButton#GeometryPreviewObjectButton {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:0.48 #EEF2F7, stop:0.52 #D9E2EC, stop:1 #B8C7D6);
-                border-top: 1px solid #FFFFFF;
-                border-left: 1px solid #D9E6F2;
-                border-right: 1px solid #8EA5B8;
-                border-bottom: 2px solid #71889C;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F9FAFB, stop:0.55 #E5E7EB, stop:1 #D1D5DB);
+                border: 1px solid #9CA3AF;
                 border-radius: 5px;
                 color: #111827;
                 padding: 0;
@@ -648,23 +645,15 @@ class AdvancedEquationDialog(QDialog):
                 font-weight: 400;
             }
             QPushButton#GeometryPreviewObjectButton:hover {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:0.48 #F0F9FF, stop:0.52 #DCEEFF, stop:1 #BFD7EA);
-                border-right-color: #6B879B;
-                border-bottom-color: #526A7D;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:0.55 #ECEFF1, stop:1 #D1D5DB);
+                border-color: #6B7280;
             }
             QPushButton#GeometryPreviewObjectButton:pressed {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #B8C7D6, stop:1 #EEF2F7);
-                border-top: 2px solid #71889C;
-                border-left: 1px solid #8EA5B8;
-                border-right: 1px solid #D9E6F2;
-                border-bottom: 1px solid #FFFFFF;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #D1D5DB, stop:1 #F9FAFB);
             }
             QPushButton#GeometryPreviewObjectButton:checked {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #ECFDF5, stop:0.5 #CFF8DF, stop:1 #95DDB4);
-                border-top: 2px solid #15803D;
-                border-left: 1px solid #16A34A;
-                border-right: 1px solid #BBF7D0;
-                border-bottom: 1px solid #F0FDF4;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F0FDF4, stop:0.55 #DCFCE7, stop:1 #BBF7D0);
+                border-color: #16A34A;
                 color: #166534;
             }
             QWidget#AdvancedGraphViewCluster,
@@ -741,35 +730,15 @@ class AdvancedEquationDialog(QDialog):
             QPushButton#ToolWarmButton {
                 min-height: 25px;
                 max-height: 25px;
-                border-top: 1px solid #FFFFFF;
-                border-left: 1px solid #D9E6F2;
-                border-right: 1px solid #8EA5B8;
-                border-bottom: 2px solid #71889C;
+                border: 1px solid #B7D4E8;
                 border-radius: 5px;
                 padding: 0;
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:0.48 #EEF2F7, stop:0.52 #D9E2EC, stop:1 #B8C7D6);
+                background: #E5E7EB;
                 color: #111827;
                 font-size: 10pt;
             }
             QPushButton#ToolWarmButton:hover {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFFFF, stop:0.48 #F0F9FF, stop:0.52 #DCEEFF, stop:1 #BFD7EA);
-                border-right-color: #6B879B;
-                border-bottom-color: #526A7D;
-            }
-            QPushButton#ToolWarmButton:pressed {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #B8C7D6, stop:1 #EEF2F7);
-                border-top: 2px solid #71889C;
-                border-left: 1px solid #8EA5B8;
-                border-right: 1px solid #D9E6F2;
-                border-bottom: 1px solid #FFFFFF;
-            }
-            QPushButton#ToolWarmButton:checked {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #ECFDF5, stop:0.5 #CFF8DF, stop:1 #95DDB4);
-                border-top: 2px solid #15803D;
-                border-left: 1px solid #16A34A;
-                border-right: 1px solid #BBF7D0;
-                border-bottom: 1px solid #F0FDF4;
-                color: #166534;
+                background: #E0F2FE;
             }
             """
         )
