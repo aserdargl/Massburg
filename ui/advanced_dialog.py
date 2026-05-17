@@ -1352,7 +1352,7 @@ class AdvancedEquationDialog(QDialog):
         self.btn_matplot_engine.setProperty("buttonStyleId", "MatPlotEngineButton")
         self.btn_matplot_engine.setFixedSize(65, 25)
         self.btn_matplot_engine.setCheckable(True)
-        self.btn_matplot_engine.setChecked(True)
+        self.btn_matplot_engine.setChecked(not self._pyvista_runtime_available())
         self.btn_matplot_engine.setToolTip("Use the MatPlot 3D engine")
         self.btn_matplot_engine.clicked.connect(lambda _checked=False: self._schedule_redraw())
         self.btn_pyvista_engine = QPushButton("PyVista")
@@ -1360,6 +1360,7 @@ class AdvancedEquationDialog(QDialog):
         self.btn_pyvista_engine.setProperty("buttonStyleId", "PyVistaEngineButton")
         self.btn_pyvista_engine.setFixedSize(65, 25)
         self.btn_pyvista_engine.setCheckable(True)
+        self.btn_pyvista_engine.setChecked(self._pyvista_runtime_available())
         self.btn_pyvista_engine.setToolTip("Use the academic PyVistaQt 3D engine")
         self.btn_pyvista_engine.clicked.connect(self._on_pyvista_engine_clicked)
         self.engine_group.addButton(self.btn_matplot_engine)
@@ -3087,7 +3088,7 @@ class AdvancedEquationDialog(QDialog):
             "angle_unit": str(example.get("angle_unit") or "radian"),
             "equation_type": name,
             "plot_mode": str(example.get("plot_mode") or "2D"),
-            "plot_engine": str(example.get("plot_engine") or "matplot"),
+            "plot_engine": str(example.get("plot_engine") or "pyvista"),
             "show_point": bool(example.get("show_point", True)),
             "precision": int(example.get("precision", 0) or 0),
             "stl": dict(example.get("stl") or {"thickness": 0.2, "watertight": True, "resolution": 70}),
