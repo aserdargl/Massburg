@@ -1157,16 +1157,14 @@ class AdvancedEquationDialog(QDialog):
         layout = QHBoxLayout(cluster)
         layout.setContentsMargins(6, 4, 6, 4)
         layout.setSpacing(4)
-        precision_label = QLabel("Prec")
-        precision_label.setObjectName("AdvancedLabel")
+        precision_label = self._make_stepper_label("Prec")
         precision_label.setToolTip("Global decimal precision for numeric steppers. 0 shows integers, 1 shows one decimal.")
         self.global_precision_stepper = CompactButtonStepper(0, 12, 0)
         self.global_precision_stepper.setObjectName("AdvancedGlobalPrecision")
         self.global_precision_stepper.setFixedSize(45, 25)
         self.global_precision_stepper.setToolTip("Global decimal precision for numeric steppers")
         self.global_precision_stepper.valueChanged.connect(self._on_global_precision_changed)
-        iso_label = QLabel("Iso")
-        iso_label.setObjectName("AdvancedLabel")
+        iso_label = self._make_stepper_label("Iso")
         iso_label.setToolTip("Iso is the target value in F(x,y,z)=Iso. At Iso=0, the zero level surface is drawn.")
         self.implicit_iso_spin = CompactDoubleButtonStepper(-1.0e6, 1.0e6, 0.0)
         self.implicit_iso_spin.setObjectName("AdvancedImplicitSpin")
@@ -1176,8 +1174,7 @@ class AdvancedEquationDialog(QDialog):
         self.implicit_iso_spin.setToolTip("Iso is the target value in F(x,y,z)=Iso. Changing it moves the level surface inside the same equation field.")
         self.implicit_iso_spin.valueChanged.connect(lambda _value: self._schedule_redraw())
 
-        thickness_label = QLabel("Thick")
-        thickness_label.setObjectName("AdvancedLabel")
+        thickness_label = self._make_stepper_label("Thick")
         thickness_label.setToolTip("Thickness draws two nearby iso surfaces around Iso: Iso - Thick/2 and Iso + Thick/2. It approximates a shell band, not transparency.")
         self.implicit_thickness_spin = CompactDoubleButtonStepper(0.0, 1.0e6, 0.0)
         self.implicit_thickness_spin.setObjectName("AdvancedImplicitSpin")
@@ -1207,6 +1204,13 @@ class AdvancedEquationDialog(QDialog):
         layout.insertWidget(5, self.implicit_thickness_spin)
         cluster.setVisible(False)
         return cluster
+
+    def _make_stepper_label(self, text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("AdvancedStepperLabel")
+        label.setFixedHeight(25)
+        label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+        return label
 
     def _build_graph_view_cluster(self):
         self.graph_view_cluster = QWidget()
@@ -1468,6 +1472,12 @@ class AdvancedEquationDialog(QDialog):
             QLabel#AdvancedStatus {
                 color: #334155;
                 font-size: 10pt;
+            }
+            QLabel#AdvancedStepperLabel {
+                color: #334155;
+                font-size: 10pt;
+                padding: 0;
+                margin: 0;
             }
             QPushButton#GeometryPreviewObjectButton {
                 background: #F3F7FC;
