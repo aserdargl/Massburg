@@ -674,6 +674,7 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setColumnWidth(EQ_COL_DOMAIN, 62)
         self.equation_table.setColumnWidth(EQ_COL_NAME, 55)
         self.equation_table.setColumnWidth(EQ_COL_EXPRESSION, 260)
+        self._lock_equation_stepper_columns(self.equation_table)
         self.equation_table.setMinimumHeight(96)
         self.equation_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.equation_table.setItemDelegate(AdvancedEquationDelegate(self.equation_table))
@@ -1000,6 +1001,12 @@ class AdvancedEquationDialog(QDialog):
         button.setToolTip(f"{text} Advanced setup")
         button.clicked.connect(callback)
         return button
+
+    @staticmethod
+    def _lock_equation_stepper_columns(table: QTableWidget):
+        header = table.horizontalHeader()
+        for column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
 
     @staticmethod
     def _lock_variable_stepper_columns(table: QTableWidget):
