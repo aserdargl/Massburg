@@ -1694,7 +1694,7 @@ class AdvancedEquationDialog(QDialog):
         domain_button = QPushButton("Set")
         domain_button.setObjectName("EquationDomainButton")
         domain_button.setProperty("buttonStyleId", "EquationDomainButton")
-        domain_button.setFixedSize(52, 21)
+        domain_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         domain_button.setToolTip("Set x/y/z Min-Max domain for this implicit equation")
         domain_button.clicked.connect(lambda _checked=False, selected_row=row: self._show_equation_domain_dialog(selected_row))
         name_item = QTableWidgetItem(str(label or f"F(x{row})"))
