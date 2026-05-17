@@ -266,16 +266,35 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("QFileDialog.getOpenFileName", source)
         self.assertIn("def _new_advanced_state(self):", source)
         self.assertIn('"plot_engine": "matplot"', source)
+        self.assertIn("self._create_graph_setting_buttons()", source)
+        self.assertIn("layout.addWidget(self._build_top_settings_toolbar())", source)
+        self.assertIn("QFrame#AdvancedTopSettingsToolbar", source)
 
         button_block = source[source.index("equation_buttons.addWidget(self.btn_add_equation)"):source.index("equation_row.addLayout(equation_buttons)")]
         expected_order = [
             "btn_add_equation",
             "btn_remove_equation",
-            "btn_matplot_engine",
-            "btn_pyvista_engine",
         ]
         positions = [button_block.index(name) for name in expected_order]
         self.assertEqual(positions, sorted(positions))
+        for graph_button in ("btn_matplot_engine", "btn_pyvista_engine", "btn_show_point", "btn_angle_degree", "btn_angle_radian", "btn_angle_gradian"):
+            self.assertNotIn(f"equation_buttons.addWidget(self.{graph_button})", source)
+        self.assertNotIn("controls.addLayout(self._build_graph_mode_toolbar())", source)
+        self.assertNotIn("def _build_graph_mode_toolbar", source)
+        top_settings_block = source[source.index("def _build_top_settings_toolbar"):source.index("def _angle_unit")]
+        expected_graph_order = [
+            "btn_mode_2d",
+            "btn_mode_3d",
+            "btn_mode_implicit",
+            "btn_matplot_engine",
+            "btn_pyvista_engine",
+            "btn_show_point",
+            "btn_angle_degree",
+            "btn_angle_radian",
+            "btn_angle_gradian",
+        ]
+        graph_positions = [top_settings_block.index(name) for name in expected_graph_order]
+        self.assertEqual(graph_positions, sorted(graph_positions))
         for file_button in ("btn_open_advanced", "btn_new_advanced", "btn_save_advanced", "btn_save_advanced_as"):
             self.assertNotIn(f"equation_buttons.addWidget(self.{file_button})", source)
 
