@@ -51,7 +51,7 @@ class StandaloneAppTest(unittest.TestCase):
     def test_global_precision_replaces_variable_precision_column(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
-        default_tabs = source[source.index("ADVANCED_EXAMPLE_DEFAULTS = {"):source.index("EQ_COL_PRECISION = 0")]
+        default_tabs = source[source.index("ADVANCED_EXAMPLE_DEFAULTS = {"):source.index("EQ_COL_MIN_INCLUSIVE = 0")]
         self.assertNotIn('"precision"', default_tabs)
         self.assertIn("self.global_precision_stepper = CompactButtonStepper(0, 12, 0)", source)
         self.assertIn("def __init__(self, domain: dict | None, precision: int = 0, parent=None):", source)
@@ -76,7 +76,9 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("def _precision_at", source)
         self.assertNotIn("def _on_precision_changed", source)
         self.assertNotIn("AdvancedPrecision", source)
-        self.assertIn('equation.get("range_precision", 0)', source)
+        self.assertNotIn('equation.get("range_precision", 0)', source)
+        self.assertNotIn('"range_precision"', source)
+        self.assertNotIn("AdvancedEquationPrecision", source)
 
     def test_implicit_default_uses_mathematical_function_label(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
@@ -139,8 +141,8 @@ class StandaloneAppTest(unittest.TestCase):
     def test_equation_bound_columns_stay_tight(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
-        self.assertIn('setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])', source)
-        self.assertIn("self.equation_table = QTableWidget(0, 8)", source)
+        self.assertIn('setHorizontalHeaderLabels(["[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])', source)
+        self.assertIn("self.equation_table = QTableWidget(0, 7)", source)
         self.assertIn("self.variable_table = QTableWidget(0, 7)", source)
         self.assertIn('self.variable_table.setHorizontalHeaderLabels(["Variable", "[", "Min", "Max", "]", "Value", "Slider"])', source)
         self.assertNotIn('"Variable", "Min", "Max", "Value", "Prec", "Slider"', source)
@@ -173,6 +175,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("border-right: 1px solid #000000", source)
         self.assertIn("border-bottom: 1px solid #000000", source)
         self.assertIn("QTableWidget#AdvancedEquationTable QHeaderView::section {\n                background: #EAF4FB;", source)
+        self.assertIn("border-left: 1px solid #000000;", source)
         equation_item_style = source[source.index("QTableWidget#AdvancedEquationTable::item {"):source.index("QTableWidget#AdvancedEquationTable::item:selected")]
         self.assertIn("padding: 0;", equation_item_style)
         self.assertNotIn("border-right", equation_item_style)

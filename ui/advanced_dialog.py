@@ -170,14 +170,13 @@ ADVANCED_EXAMPLE_DEFAULTS = {
         "plot_mode": "2D",
     },
 }
-EQ_COL_PRECISION = 0
-EQ_COL_MIN_INCLUSIVE = 1
-EQ_COL_MIN = 2
-EQ_COL_MAX = 3
-EQ_COL_MAX_INCLUSIVE = 4
-EQ_COL_DOMAIN = 5
-EQ_COL_NAME = 6
-EQ_COL_EXPRESSION = 7
+EQ_COL_MIN_INCLUSIVE = 0
+EQ_COL_MIN = 1
+EQ_COL_MAX = 2
+EQ_COL_MAX_INCLUSIVE = 3
+EQ_COL_DOMAIN = 4
+EQ_COL_NAME = 5
+EQ_COL_EXPRESSION = 6
 EQ_ROLE_COLOR = int(Qt.ItemDataRole.UserRole)
 EQ_ROLE_VISIBLE = int(Qt.ItemDataRole.UserRole) + 1
 EQ_ROLE_DOMAIN = int(Qt.ItemDataRole.UserRole) + 2
@@ -619,9 +618,9 @@ class AdvancedEquationDialog(QDialog):
         equation_row = QVBoxLayout()
         equation_row.setContentsMargins(0, 0, 0, 0)
         equation_row.setSpacing(5)
-        self.equation_table = QTableWidget(0, 8)
+        self.equation_table = QTableWidget(0, 7)
         self.equation_table.setObjectName("AdvancedEquationTable")
-        self.equation_table.setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])
+        self.equation_table.setHorizontalHeaderLabels(["[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])
         self.equation_table.verticalHeader().hide()
         self.equation_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.equation_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -630,7 +629,6 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setShowGrid(True)
         for column in range(self.equation_table.columnCount()):
             self.equation_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
-        self.equation_table.setColumnWidth(EQ_COL_PRECISION, 38)
         self.equation_table.setColumnWidth(EQ_COL_MIN_INCLUSIVE, 14)
         self.equation_table.setColumnWidth(EQ_COL_MIN, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX, 55)
@@ -1222,7 +1220,15 @@ class AdvancedEquationDialog(QDialog):
         layout.insertWidget(3, self.implicit_iso_spin)
         layout.insertWidget(4, thickness_label)
         layout.insertWidget(5, self.implicit_thickness_spin)
-        cluster.setVisible(False)
+        self._implicit_only_generate_widgets = [
+            iso_label,
+            self.implicit_iso_spin,
+            thickness_label,
+            self.implicit_thickness_spin,
+            *self.implicit_resolution_buttons.values(),
+        ]
+        for widget in self._implicit_only_generate_widgets:
+            widget.setVisible(False)
         return cluster
 
     def _make_stepper_label(self, text: str) -> QLabel:
@@ -1346,9 +1352,11 @@ class AdvancedEquationDialog(QDialog):
     def _sync_equation_range_columns(self, implicit: bool):
         if not hasattr(self, "equation_table"):
             return
-        for column in (EQ_COL_PRECISION, EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
+        for column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
             self.equation_table.setColumnHidden(column, bool(implicit))
         self.equation_table.setColumnHidden(EQ_COL_DOMAIN, not bool(implicit))
+        for widget in getattr(self, "_implicit_only_generate_widgets", []):
+            widget.setVisible(implicit)
 
     @staticmethod
     def _pyvista_runtime_available() -> bool:
@@ -1641,6 +1649,7 @@ class AdvancedEquationDialog(QDialog):
             QTableWidget#AdvancedEquationTable QHeaderView::section {
                 background: #EAF4FB;
                 border: 0;
+                border-left: 1px solid #000000;
                 border-right: 1px solid #000000;
                 border-bottom: 1px solid #000000;
                 padding: 0;
@@ -1730,11 +1739,6 @@ class AdvancedEquationDialog(QDialog):
     def _add_equation_row(self, label: str, expression: str):
         row = self.equation_table.rowCount()
         self.equation_table.insertRow(row)
-        precision = CompactButtonStepper(0, 12, 0)
-        precision.setObjectName("AdvancedEquationPrecision")
-        precision.setFixedSize(38, 25)
-        precision.setToolTip("Decimal precision for this function range")
-        precision.valueChanged.connect(partial(self._on_equation_precision_changed, row))
         minimum_spin = self._make_equation_range_spin(-10.0, partial(self._on_equation_range_changed, row))
         maximum_spin = self._make_equation_range_spin(10.0, partial(self._on_equation_range_changed, row))
         minimum_inclusive_item = self._make_equation_bound_item(True, lower=True)
@@ -1754,7 +1758,6 @@ class AdvancedEquationDialog(QDialog):
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
         expression_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.equation_table.setCellWidget(row, EQ_COL_PRECISION, precision)
         self.equation_table.setItem(row, EQ_COL_MIN_INCLUSIVE, minimum_inclusive_item)
         self.equation_table.setCellWidget(row, EQ_COL_MIN, minimum_spin)
         self.equation_table.setCellWidget(row, EQ_COL_MAX, maximum_spin)
@@ -2054,10 +2057,6 @@ class AdvancedEquationDialog(QDialog):
         blended.setAlpha(255)
         return blended
 
-    def _equation_precision_at(self, row: int) -> CompactButtonStepper | None:
-        widget = self.equation_table.cellWidget(row, EQ_COL_PRECISION)
-        return widget if isinstance(widget, CompactButtonStepper) else None
-
     def _equation_range_spin_at(self, row: int, column: int) -> CompactDoubleButtonStepper | None:
         widget = self.equation_table.cellWidget(row, column)
         return widget if isinstance(widget, CompactDoubleButtonStepper) else None
@@ -2086,14 +2085,6 @@ class AdvancedEquationDialog(QDialog):
         upper_mask = value_array <= maximum if self._equation_bound_inclusive(row, EQ_COL_MAX_INCLUSIVE) else value_array < maximum
         return np.isfinite(value_array) & lower_mask & upper_mask
 
-    def _on_equation_precision_changed(self, row: int, value: int):
-        decimals = max(0, min(12, int(value)))
-        for column in (EQ_COL_MIN, EQ_COL_MAX):
-            spin = self._equation_range_spin_at(row, column)
-            if spin is not None:
-                spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
-        self._schedule_redraw()
-
     def _on_global_precision_changed(self, value: int):
         decimals = max(0, min(12, int(value)))
         for spin in self._numeric_steppers():
@@ -2116,13 +2107,11 @@ class AdvancedEquationDialog(QDialog):
         for row in range(self.equation_table.rowCount()):
             label_item = self.equation_table.item(row, EQ_COL_NAME)
             expression_item = self.equation_table.item(row, EQ_COL_EXPRESSION)
-            range_precision = self._equation_precision_at(row)
             range_minimum, range_maximum = self._equation_range(row)
             equations.append(
                 {
                     "label": str(label_item.text() if label_item is not None else "F(x)").strip() or "F(x)",
                     "expression": str(expression_item.text() if expression_item is not None else "0").strip() or "0",
-                    "range_precision": int(range_precision.value()) if range_precision is not None else 0,
                     "range_min": range_minimum,
                     "range_max": range_maximum,
                     "range_min_inclusive": self._equation_bound_inclusive(row, EQ_COL_MIN_INCLUSIVE),
@@ -2327,9 +2316,6 @@ class AdvancedEquationDialog(QDialog):
                 if not isinstance(equation, dict):
                     continue
                 row = self._add_equation_row(str(equation.get("label") or "F(x)"), str(equation.get("expression") or "0"))
-                range_precision = self._equation_precision_at(row)
-                if range_precision is not None:
-                    range_precision.setValue(max(0, min(12, int(equation.get("range_precision", 0) or 0))))
                 range_minimum = self._equation_range_spin_at(row, EQ_COL_MIN)
                 range_maximum = self._equation_range_spin_at(row, EQ_COL_MAX)
                 try:
