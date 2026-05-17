@@ -2449,6 +2449,57 @@ class AdvancedEquationDialog(QDialog):
                 item = self.equation_table.item(row, column)
                 if item is not None:
                     item.setForeground(QBrush(QColor("#94A3B8")))
+        if hasattr(self, "equation_variable_table") and row == self._current_equation_row():
+            self._apply_selected_equation_variable_table_color(row)
+
+    def _apply_selected_equation_variable_table_color(self, row: int):
+        if not hasattr(self, "equation_variable_table"):
+            return
+        if row < 0:
+            row = 0
+        accent = self._equation_qcolor(row)
+        accent.setAlpha(max(70, min(150, accent.alpha())))
+        body = self._blend_table_color(accent, QColor("#FBFBF8"))
+        header = self._blend_table_color(accent, QColor("#DFE7E4"))
+        grid = self._blend_table_color(accent, QColor("#A7B5B0"))
+        body_name = body.name()
+        header_name = header.name()
+        grid_name = grid.name()
+        self.equation_variable_table.setStyleSheet(
+            f"""
+            QTableWidget#AdvancedEquationVariableTable {{
+                border: 1px solid #5F6F6B;
+                border-radius: 5px;
+                background: {body_name};
+                gridline-color: {grid_name};
+                color: #1F2A2E;
+                font-size: 10pt;
+                padding: 0;
+            }}
+            QTableWidget#AdvancedEquationVariableTable::item {{
+                background: {body_name};
+                padding: 0;
+                margin: 0;
+            }}
+            QTableWidget#AdvancedEquationVariableTable QHeaderView::section {{
+                background: {header_name};
+                border: 0;
+                border-right: 1px solid {grid_name};
+                border-bottom: 1px solid {grid_name};
+                padding: 0;
+                color: #25312F;
+                font-size: 10pt;
+                font-weight: 600;
+            }}
+            """
+        )
+        self.equation_variable_title.setStyleSheet(f"color: {self._equation_plot_qcolor(row).name()};")
+        for variable_row in range(self.equation_variable_table.rowCount()):
+            for column in range(self.equation_variable_table.columnCount()):
+                item = self.equation_variable_table.item(variable_row, column)
+                if item is not None:
+                    item.setBackground(QBrush(body))
+                    item.setForeground(QBrush(QColor("#111827")))
 
     @staticmethod
     def _make_equation_bound_item(inclusive: bool, *, lower: bool) -> QTableWidgetItem:
@@ -3297,6 +3348,7 @@ class AdvancedEquationDialog(QDialog):
                 axis_domain = dict(defaults.get(axis) or {})
                 axis_domain.update(domain.get(axis) or {})
                 self._add_equation_variable_row(axis, axis_domain)
+            self._apply_selected_equation_variable_table_color(row)
         finally:
             self._syncing_equation_variable_panel = False
 
