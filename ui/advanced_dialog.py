@@ -175,10 +175,12 @@ EQ_COL_MIN_INCLUSIVE = 1
 EQ_COL_MIN = 2
 EQ_COL_MAX = 3
 EQ_COL_MAX_INCLUSIVE = 4
-EQ_COL_NAME = 5
-EQ_COL_EXPRESSION = 6
+EQ_COL_DOMAIN = 5
+EQ_COL_NAME = 6
+EQ_COL_EXPRESSION = 7
 EQ_ROLE_COLOR = int(Qt.ItemDataRole.UserRole)
 EQ_ROLE_VISIBLE = int(Qt.ItemDataRole.UserRole) + 1
+EQ_ROLE_DOMAIN = int(Qt.ItemDataRole.UserRole) + 2
 EQ_COLORED_COLUMNS = {
     EQ_COL_NAME,
     EQ_COL_EXPRESSION,
@@ -464,6 +466,72 @@ class EquationExamplesDialog(QDialog):
         return "", ""
 
 
+class EquationDomainDialog(QDialog):
+    def __init__(self, domain: dict | None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Equation Min-Max")
+        self.setObjectName("EquationDomainDialog")
+        self.setWindowFlag(Qt.WindowType.Tool, True)
+        self._fields: dict[tuple[str, str], QLineEdit] = {}
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(6)
+        form = QFormLayout()
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(5)
+        for axis in ("x", "y", "z"):
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(4)
+            for side in ("min", "max"):
+                edit = QLineEdit()
+                edit.setObjectName("EquationDomainEdit")
+                edit.setPlaceholderText(side)
+                edit.setFixedWidth(72)
+                value = (domain or {}).get(axis, {}).get(side)
+                if value is not None:
+                    edit.setText(f"{float(value):.12g}")
+                self._fields[(axis, side)] = edit
+                row.addWidget(edit)
+            form.addRow(axis.upper(), row)
+        layout.addLayout(form)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        clear_button = buttons.addButton("Clear", QDialogButtonBox.ButtonRole.ResetRole)
+        clear_button.clicked.connect(self._clear_fields)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def _clear_fields(self):
+        for edit in self._fields.values():
+            edit.clear()
+
+    def selected_domain(self) -> dict:
+        domain: dict[str, dict[str, float]] = {}
+        for axis in ("x", "y", "z"):
+            axis_domain: dict[str, float] = {}
+            for side in ("min", "max"):
+                text = self._fields[(axis, side)].text().strip().replace(",", ".")
+                if not text:
+                    continue
+                axis_domain[side] = float(text)
+            if axis_domain:
+                if "min" in axis_domain and "max" in axis_domain and axis_domain["min"] > axis_domain["max"]:
+                    axis_domain["min"], axis_domain["max"] = axis_domain["max"], axis_domain["min"]
+                domain[axis] = axis_domain
+        return domain
+
+    def accept(self):
+        try:
+            self.selected_domain()
+        except ValueError:
+            QMessageBox.warning(self, "Min-Max", "Use blank or numeric values.")
+            return
+        super().accept()
+
+
 class AdvancedEquationDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
@@ -534,9 +602,9 @@ class AdvancedEquationDialog(QDialog):
         equation_row = QVBoxLayout()
         equation_row.setContentsMargins(0, 0, 0, 0)
         equation_row.setSpacing(5)
-        self.equation_table = QTableWidget(0, 7)
+        self.equation_table = QTableWidget(0, 8)
         self.equation_table.setObjectName("AdvancedEquationTable")
-        self.equation_table.setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "Name", "Equation"])
+        self.equation_table.setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])
         self.equation_table.verticalHeader().hide()
         self.equation_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.equation_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -550,6 +618,7 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setColumnWidth(EQ_COL_MIN, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)
+        self.equation_table.setColumnWidth(EQ_COL_DOMAIN, 62)
         self.equation_table.setColumnWidth(EQ_COL_NAME, 55)
         self.equation_table.setColumnWidth(EQ_COL_EXPRESSION, 260)
         self.equation_table.setMinimumHeight(96)
@@ -1237,6 +1306,7 @@ class AdvancedEquationDialog(QDialog):
             return
         for column in (EQ_COL_PRECISION, EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
             self.equation_table.setColumnHidden(column, bool(implicit))
+        self.equation_table.setColumnHidden(EQ_COL_DOMAIN, not bool(implicit))
 
     @staticmethod
     def _pyvista_runtime_available() -> bool:
@@ -1604,9 +1674,16 @@ class AdvancedEquationDialog(QDialog):
         minimum_inclusive_item = self._make_equation_bound_item(True, lower=True)
         maximum_inclusive_item = self._make_equation_bound_item(True, lower=False)
         color = self._color_to_rgba_text(self._default_equation_color(row))
+        domain_button = QPushButton("All")
+        domain_button.setObjectName("GeometryPreviewObjectButton")
+        domain_button.setProperty("buttonStyleId", "EquationDomainButton")
+        domain_button.setFixedSize(58, 25)
+        domain_button.setToolTip("Set x/y/z Min-Max domain for this implicit equation")
+        domain_button.clicked.connect(lambda _checked=False, selected_row=row: self._show_equation_domain_dialog(selected_row))
         name_item = QTableWidgetItem(str(label or f"F(x{row})"))
         name_item.setData(EQ_ROLE_COLOR, color)
         name_item.setData(EQ_ROLE_VISIBLE, True)
+        name_item.setData(EQ_ROLE_DOMAIN, {})
         name_item.setToolTip("Right-click this row for color and active/passive settings")
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
@@ -1616,6 +1693,7 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setCellWidget(row, EQ_COL_MIN, minimum_spin)
         self.equation_table.setCellWidget(row, EQ_COL_MAX, maximum_spin)
         self.equation_table.setItem(row, EQ_COL_MAX_INCLUSIVE, maximum_inclusive_item)
+        self.equation_table.setCellWidget(row, EQ_COL_DOMAIN, domain_button)
         self.equation_table.setItem(row, EQ_COL_NAME, name_item)
         self.equation_table.setItem(row, EQ_COL_EXPRESSION, expression_item)
         self._apply_equation_row_color(row, color)
@@ -1682,6 +1760,69 @@ class AdvancedEquationDialog(QDialog):
                 name_item.setData(EQ_ROLE_COLOR, color)
             self._apply_equation_row_color(row, color)
         self._schedule_redraw()
+
+    def _show_equation_domain_dialog(self, row: int):
+        dialog = EquationDomainDialog(self._equation_domain(row), self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self._set_equation_domain(row, dialog.selected_domain())
+        self._schedule_redraw()
+
+    def _set_equation_domain(self, row: int, domain: dict | None):
+        clean_domain = self._clean_equation_domain(domain)
+        name_item = self.equation_table.item(row, EQ_COL_NAME)
+        if name_item is not None:
+            name_item.setData(EQ_ROLE_DOMAIN, clean_domain)
+        button = self.equation_table.cellWidget(row, EQ_COL_DOMAIN)
+        if isinstance(button, QPushButton):
+            text = "Set" if clean_domain else "All"
+            button.setText(text)
+            button.setToolTip(self._equation_domain_tooltip(clean_domain))
+
+    @staticmethod
+    def _clean_equation_domain(domain: dict | None) -> dict:
+        clean: dict[str, dict[str, float]] = {}
+        if not isinstance(domain, dict):
+            return clean
+        for axis in ("x", "y", "z"):
+            raw_axis = domain.get(axis)
+            if not isinstance(raw_axis, dict):
+                continue
+            axis_domain: dict[str, float] = {}
+            for side in ("min", "max"):
+                try:
+                    value = raw_axis.get(side)
+                    if value is not None and str(value).strip() != "":
+                        axis_domain[side] = float(value)
+                except (TypeError, ValueError):
+                    continue
+            if "min" in axis_domain and "max" in axis_domain and axis_domain["min"] > axis_domain["max"]:
+                axis_domain["min"], axis_domain["max"] = axis_domain["max"], axis_domain["min"]
+            if axis_domain:
+                clean[axis] = axis_domain
+        return clean
+
+    @staticmethod
+    def _equation_domain_tooltip(domain: dict) -> str:
+        def _format_limit(value) -> str:
+            if isinstance(value, (float, int)):
+                return f"{float(value):.12g}"
+            return str(value)
+
+        if not domain:
+            return "Domain is unrestricted. Click to set x/y/z Min-Max limits."
+        parts = []
+        for axis in ("x", "y", "z"):
+            axis_domain = domain.get(axis) or {}
+            if axis_domain:
+                minimum = axis_domain.get("min", "-inf")
+                maximum = axis_domain.get("max", "+inf")
+                parts.append(f"{axis}: {_format_limit(minimum)}..{_format_limit(maximum)}")
+        return "Domain: " + ", ".join(parts)
+
+    def _equation_domain(self, row: int) -> dict:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        return self._clean_equation_domain(item.data(EQ_ROLE_DOMAIN) if item is not None else {})
 
     def _apply_equation_row_color(self, row: int, color: str):
         accent = self._color_from_text(color, row)
@@ -1899,6 +2040,7 @@ class AdvancedEquationDialog(QDialog):
                     "range_max_inclusive": self._equation_bound_inclusive(row, EQ_COL_MAX_INCLUSIVE),
                     "color": self._equation_color(row),
                     "visible": self._equation_visible(row),
+                    "domain": self._equation_domain(row),
                 }
             )
         variables = []
@@ -2113,6 +2255,7 @@ class AdvancedEquationDialog(QDialog):
             name_item = self.equation_table.item(row, EQ_COL_NAME)
             if name_item is not None:
                 name_item.setData(EQ_ROLE_COLOR, color)
+            self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})
             self._set_equation_row_visible(row, bool(equation.get("visible", True)))
             self._apply_equation_row_color(row, color)
         if self.equation_table.rowCount() <= 0:
@@ -2599,6 +2742,7 @@ class AdvancedEquationDialog(QDialog):
             if first_result is None:
                 first_result = result
             values = np.where(np.isfinite(result.values), result.values, np.nan)
+            values = self._apply_implicit_domain(values, result, self._equation_domain(row))
             finite_values = values[np.isfinite(values)]
             if finite_values.size <= 0:
                 continue
@@ -2651,6 +2795,25 @@ class AdvancedEquationDialog(QDialog):
             f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()} | "
             + " | ".join(status_parts)
         )
+
+    @staticmethod
+    def _apply_implicit_domain(values: np.ndarray, result, domain: dict) -> np.ndarray:
+        clean_domain = AdvancedEquationDialog._clean_equation_domain(domain)
+        if not clean_domain:
+            return values
+        mask = np.ones(values.shape, dtype=bool)
+        axes = {
+            "x": np.asarray(result.x_values, dtype=float)[:, None, None],
+            "y": np.asarray(result.y_values, dtype=float)[None, :, None],
+            "z": np.asarray(result.z_values, dtype=float)[None, None, :],
+        }
+        for axis, axis_values in axes.items():
+            axis_domain = clean_domain.get(axis) or {}
+            if "min" in axis_domain:
+                mask &= axis_values >= float(axis_domain["min"])
+            if "max" in axis_domain:
+                mask &= axis_values <= float(axis_domain["max"])
+        return np.where(mask, values, np.nan)
 
     @staticmethod
     def _add_pyvista_scene_axes(plotter):
