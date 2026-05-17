@@ -17,7 +17,7 @@ try:
 except Exception:
     pv = None
     QtInteractor = None
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QPoint, QSettings, QSize, Qt, QTimer
 from PyQt6.QtGui import QBrush, QColor, QFont, QKeyEvent, QValidator
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -658,6 +658,7 @@ class AdvancedEquationDialog(QDialog):
         self._apply_button_settings()
         self._apply_advanced_state_payload(self._advanced_example_payload("Explicit"))
         self._active_equation_type = "Explicit"
+        self._restore_dialog_user_layout()
         self._schedule_redraw()
 
     def _disable_button_default_activation(self):
@@ -673,6 +674,40 @@ class AdvancedEquationDialog(QDialog):
                 event.accept()
                 return
         super().keyPressEvent(event)
+
+    def closeEvent(self, event):
+        self._save_dialog_user_layout()
+        super().closeEvent(event)
+
+    @staticmethod
+    def _dialog_layout_settings() -> QSettings:
+        return QSettings("Massburg", "AdvancedEquationDialog")
+
+    def _restore_dialog_user_layout(self):
+        settings = self._dialog_layout_settings()
+        geometry = settings.value("geometry")
+        if geometry:
+            self.restoreGeometry(geometry)
+        size = settings.value("size")
+        if isinstance(size, QSize) and size.isValid():
+            self.resize(size)
+        position = settings.value("position")
+        if isinstance(position, QPoint):
+            self.move(position)
+        variable_sizes = settings.value("variableTablesSplitter")
+        if isinstance(variable_sizes, list) and len(variable_sizes) == 2:
+            try:
+                self.variable_tables_splitter.setSizes([max(80, int(value)) for value in variable_sizes])
+            except (TypeError, ValueError):
+                pass
+
+    def _save_dialog_user_layout(self):
+        settings = self._dialog_layout_settings()
+        settings.setValue("geometry", self.saveGeometry())
+        settings.setValue("size", self.size())
+        settings.setValue("position", self.pos())
+        if hasattr(self, "variable_tables_splitter"):
+            settings.setValue("variableTablesSplitter", self.variable_tables_splitter.sizes())
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -797,9 +832,22 @@ class AdvancedEquationDialog(QDialog):
         variable_layout.setContentsMargins(5, 5, 5, 5)
         variable_layout.setSpacing(5)
 
+        self.variable_tables_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.variable_tables_splitter.setObjectName("AdvancedVariableTablesSplitter")
+        self.variable_tables_splitter.setChildrenCollapsible(False)
+        self.variable_tables_splitter.setHandleWidth(7)
+        variable_layout.addWidget(self.variable_tables_splitter, 1)
+
+        global_variable_section = QFrame()
+        global_variable_section.setObjectName("AdvancedVariableSection")
+        global_variable_section.setMinimumHeight(135)
+        global_variable_layout = QVBoxLayout(global_variable_section)
+        global_variable_layout.setContentsMargins(0, 0, 0, 0)
+        global_variable_layout.setSpacing(5)
+
         self.global_variable_title = QLabel("General / fallback variables")
         self.global_variable_title.setObjectName("AdvancedVariableSectionTitle")
-        variable_layout.addWidget(self.global_variable_title)
+        global_variable_layout.addWidget(self.global_variable_title)
         self.variable_table = QTableWidget(0, 7)
         self.variable_table.setObjectName("AdvancedVariableTable")
         self.variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]", "Value", "Slider"])
@@ -824,7 +872,7 @@ class AdvancedEquationDialog(QDialog):
         self.variable_table.itemClicked.connect(self._on_variable_item_clicked)
         self.variable_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.variable_table.customContextMenuRequested.connect(lambda pos: self._show_precision_row_menu(self.variable_table, pos))
-        variable_layout.addWidget(self.variable_table, 1)
+        global_variable_layout.addWidget(self.variable_table, 1)
 
         controls = QHBoxLayout()
         controls.setSpacing(5)
@@ -853,17 +901,18 @@ class AdvancedEquationDialog(QDialog):
         controls.addWidget(self.btn_remove)
         controls.addStretch(1)
         controls.addWidget(self.btn_examples_library)
-        variable_layout.addLayout(controls)
+        global_variable_layout.addLayout(controls)
 
-        variable_separator = QFrame()
-        variable_separator.setObjectName("AdvancedVariableSeparator")
-        variable_separator.setFrameShape(QFrame.Shape.HLine)
-        variable_separator.setFrameShadow(QFrame.Shadow.Plain)
-        variable_layout.addWidget(variable_separator)
+        selected_variable_section = QFrame()
+        selected_variable_section.setObjectName("AdvancedVariableSection")
+        selected_variable_section.setMinimumHeight(125)
+        selected_variable_layout = QVBoxLayout(selected_variable_section)
+        selected_variable_layout.setContentsMargins(0, 0, 0, 0)
+        selected_variable_layout.setSpacing(5)
 
         self.equation_variable_title = QLabel("Selected equation variables")
         self.equation_variable_title.setObjectName("AdvancedVariableSectionTitle")
-        variable_layout.addWidget(self.equation_variable_title)
+        selected_variable_layout.addWidget(self.equation_variable_title)
         self.equation_variable_table = QTableWidget(0, 7)
         self.equation_variable_table.setObjectName("AdvancedEquationVariableTable")
         self.equation_variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]", "Value", "Slider"])
@@ -882,11 +931,18 @@ class AdvancedEquationDialog(QDialog):
         self.equation_variable_table.setColumnWidth(VAR_COL_VALUE, 55)
         self.equation_variable_table.setColumnWidth(VAR_COL_SLIDER, 105)
         self._lock_variable_stepper_columns(self.equation_variable_table)
-        self.equation_variable_table.setFixedHeight(106)
+        self.equation_variable_table.setMinimumHeight(90)
+        self.equation_variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.equation_variable_table.itemClicked.connect(self._on_equation_variable_item_clicked)
         self.equation_variable_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.equation_variable_table.customContextMenuRequested.connect(lambda pos: self._show_precision_row_menu(self.equation_variable_table, pos))
-        variable_layout.addWidget(self.equation_variable_table)
+        selected_variable_layout.addWidget(self.equation_variable_table, 1)
+
+        self.variable_tables_splitter.addWidget(global_variable_section)
+        self.variable_tables_splitter.addWidget(selected_variable_section)
+        self.variable_tables_splitter.setStretchFactor(0, 1)
+        self.variable_tables_splitter.setStretchFactor(1, 1)
+        self.variable_tables_splitter.setSizes([230, 170])
 
         examples_panel = QFrame()
         examples_panel.setObjectName("AdvancedExamplesPanel")
@@ -1744,6 +1800,10 @@ class AdvancedEquationDialog(QDialog):
                 border: 1px solid #B8C2BF;
                 border-radius: 6px;
             }
+            QFrame#AdvancedVariableSection {
+                background: transparent;
+                border: none;
+            }
             QFrame#AdvancedEquationEditCluster,
             QFrame#AdvancedEquationAngleCluster,
             QFrame#AdvancedImplicitGenerateCluster,
@@ -1766,6 +1826,17 @@ class AdvancedEquationDialog(QDialog):
             }
             QSplitter#AdvancedContentSplitter::handle:hover {
                 background: #6D7C78;
+            }
+            QSplitter#AdvancedVariableTablesSplitter::handle,
+            QSplitter#AdvancedRightColumnSplitter::handle,
+            QSplitter#AdvancedPlotEquationSplitter::handle {
+                background: #B8C2BF;
+                border-radius: 3px;
+            }
+            QSplitter#AdvancedVariableTablesSplitter::handle:hover,
+            QSplitter#AdvancedRightColumnSplitter::handle:hover,
+            QSplitter#AdvancedPlotEquationSplitter::handle:hover {
+                background: #7A8884;
             }
             QScrollArea#EquationTypeButtonScroll {
                 background: transparent;
