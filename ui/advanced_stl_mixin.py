@@ -173,7 +173,7 @@ class AdvancedSTLMixin:
                     callable_aliases=aliases,
                     angle_unit=self._angle_unit(),
                 )
-                z_values = np.where(self._equation_range_mask(index, result.z_grid), result.z_grid, np.nan)
+                z_values = self._explicit_surface_z_values(index, result.z_grid)
                 symbol = advanced_equation_symbol(label)
                 if symbol:
                     equation_context[symbol] = z_values
