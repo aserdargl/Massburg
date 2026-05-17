@@ -1,0 +1,758 @@
+from __future__ import annotations
+
+import json
+import os
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
+from matplotlib.figure import Figure
+from mpl_toolkits.mplot3d import proj3d
+
+try:
+    import pyvista as pv
+    from pyvistaqt import QtInteractor
+except Exception:
+    pv = None
+    QtInteractor = None
+from PyQt6.QtCore import QPoint, QSettings, QSize, Qt, QTimer
+from PyQt6.QtGui import QBrush, QColor, QFont, QKeyEvent, QValidator
+from PyQt6.QtWidgets import (
+    QAbstractItemView,
+    QButtonGroup,
+    QCheckBox,
+    QColorDialog,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QGraphicsDropShadowEffect,
+    QGridLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QSlider,
+    QSpinBox,
+    QSplitter,
+    QStyle,
+    QStyleOptionViewItem,
+    QStyledItemDelegate,
+    QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
+
+from advanced_math_service import (
+    AdvancedVariable,
+    advanced_equation_symbol,
+    clean_advanced_variable,
+    evaluate_advanced_implicit,
+    evaluate_advanced_plot,
+    evaluate_advanced_surface,
+    expression_variable_names,
+)
+from app_utils import attach_scientific_text_normalizer
+from widgets import CompactButtonStepper, CompactDoubleButtonStepper, NoWheelDoubleSpinBox, NoWheelSpinBox, plotter_stepper_style_sheet
+from ui.advanced_constants import *
+from ui.advanced_dialog_widgets import (
+    AdvancedEquationDelegate,
+    ButtonSettingsDialog,
+    EquationColorDialog,
+    EquationDomainDialog,
+    EquationExamplesDialog,
+)
+
+
+class AdvancedEquationMixin:
+    def _add_variable_row(
+        self,
+        name: str,
+        minimum: float,
+        maximum: float,
+        current: float,
+        min_inclusive: bool = True,
+        max_inclusive: bool = True,
+        precision: int | None = None,
+    ):
+        row = self.variable_table.rowCount()
+        self.variable_table.insertRow(row)
+        item = QTableWidgetItem(name)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.variable_table.setItem(row, VAR_COL_NAME, item)
+        self._set_table_row_precision(self.variable_table, row, precision)
+        self.variable_table.setItem(row, VAR_COL_MIN_INCLUSIVE, self._make_equation_bound_item(min_inclusive, lower=True))
+        self.variable_table.setCellWidget(row, VAR_COL_MIN, self._make_spin(minimum, partial(self._on_range_changed, row)))
+        self.variable_table.setCellWidget(row, VAR_COL_MAX, self._make_spin(maximum, partial(self._on_range_changed, row)))
+        self.variable_table.setItem(row, VAR_COL_MAX_INCLUSIVE, self._make_equation_bound_item(max_inclusive, lower=False))
+        self.variable_table.setCellWidget(row, VAR_COL_VALUE, self._make_spin(current, partial(self._on_current_changed, row)))
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(0, SLIDER_STEPS)
+        slider.setTracking(False)
+        slider.sliderMoved.connect(partial(self._on_slider_moved, row))
+        slider.valueChanged.connect(partial(self._on_slider_changed, row))
+        self.variable_table.setCellWidget(row, VAR_COL_SLIDER, slider)
+        self.variable_table.setRowHeight(row, ADVANCED_STEPPER_HEIGHT)
+        self._sync_slider_from_current(row)
+        self._apply_precision_to_variable_row(row)
+        self._schedule_redraw()
+
+    def _add_equation_row(self, label: str, expression: str):
+        row = self.equation_table.rowCount()
+        self.equation_table.insertRow(row)
+        minimum_spin = self._make_equation_range_spin(-10.0, partial(self._on_equation_range_changed, row))
+        maximum_spin = self._make_equation_range_spin(10.0, partial(self._on_equation_range_changed, row))
+        minimum_inclusive_item = self._make_equation_bound_item(True, lower=True)
+        maximum_inclusive_item = self._make_equation_bound_item(True, lower=False)
+        color = self._color_to_rgba_text(self._default_equation_color(row))
+        domain_button = QPushButton("Set")
+        domain_button.setObjectName("EquationDomainButton")
+        domain_button.setProperty("buttonStyleId", "EquationDomainButton")
+        domain_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        domain_button.setToolTip("Set x/y/z Min-Max domain for this implicit equation")
+        domain_button.clicked.connect(lambda _checked=False, selected_row=row: self._show_equation_domain_dialog(selected_row))
+        name_item = QTableWidgetItem(str(label or f"F(x{row})"))
+        name_item.setData(EQ_ROLE_COLOR, color)
+        name_item.setData(EQ_ROLE_VISIBLE, True)
+        name_item.setData(EQ_ROLE_DOMAIN, self._shared_domain_for_new_equation())
+        name_item.setData(EQ_ROLE_PRECISION, None)
+        name_item.setData(EQ_ROLE_STL_ROLE, "auto")
+        name_item.setToolTip("Right-click this row for color and active/passive settings")
+        name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        expression_item = QTableWidgetItem(str(expression or "0"))
+        expression_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.equation_table.setItem(row, EQ_COL_MIN_INCLUSIVE, minimum_inclusive_item)
+        self.equation_table.setCellWidget(row, EQ_COL_MIN, minimum_spin)
+        self.equation_table.setCellWidget(row, EQ_COL_MAX, maximum_spin)
+        self.equation_table.setItem(row, EQ_COL_MAX_INCLUSIVE, maximum_inclusive_item)
+        self.equation_table.setCellWidget(row, EQ_COL_DOMAIN, domain_button)
+        self.equation_table.setItem(row, EQ_COL_NAME, name_item)
+        self.equation_table.setItem(row, EQ_COL_EXPRESSION, expression_item)
+        self._set_equation_domain(row, self._equation_domain(row))
+        self._apply_precision_to_equation_row(row)
+        self._apply_equation_row_color(row, color)
+        self.equation_table.setRowHeight(row, 25)
+        self.equation_table.setCurrentCell(row, EQ_COL_EXPRESSION)
+        return row
+
+    def _add_next_equation_row(self):
+        self._add_equation_row("F(x)", "0")
+        self._schedule_redraw()
+
+    def _remove_selected_equation(self):
+        if self.equation_table.rowCount() <= 1:
+            return
+        row = self.equation_table.currentRow()
+        if row < 0:
+            row = self.equation_table.rowCount() - 1
+        self.equation_table.removeRow(row)
+        self._schedule_redraw()
+
+    def _on_equation_item_changed(self, item: QTableWidgetItem):
+        if item.column() == EQ_COL_NAME and not item.text().strip():
+            item.setText(f"F(x{item.row()})")
+            return
+        if item.column() in (EQ_COL_NAME, EQ_COL_EXPRESSION):
+            self._sync_equation_variable_panel()
+        self._schedule_redraw()
+
+    def _on_equation_item_clicked(self, item: QTableWidgetItem):
+        if item.column() in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MAX_INCLUSIVE):
+            self._toggle_equation_bound_item(item)
+            self._schedule_redraw()
+            return
+        return
+
+    def _show_equation_context_menu(self, pos):
+        item = self.equation_table.itemAt(pos)
+        index = self.equation_table.indexAt(pos)
+        if item is None and not index.isValid():
+            return
+        row = item.row() if item is not None else index.row()
+        column = item.column() if item is not None else index.column()
+        self.equation_table.setCurrentCell(row, column)
+        menu = QMenu(self.equation_table)
+        visible_action = menu.addAction("Set passive" if self._equation_visible(row) else "Set active")
+        visible_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_visible(selected_row, not self._equation_visible(selected_row)))
+        menu.addSeparator()
+        color_action = menu.addAction("Color...")
+        color_action.triggered.connect(lambda _checked=False, selected_row=row: self._choose_equation_row_color(selected_row))
+        precision_menu = menu.addMenu("Precision")
+        current_precision = self._table_row_precision(self.equation_table, row)
+        global_action = precision_menu.addAction(f"Use global precision ({self._global_precision()})")
+        global_action.setCheckable(True)
+        global_action.setChecked(current_precision is None)
+        global_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_table_row_precision(self.equation_table, selected_row, None))
+        precision_menu.addSeparator()
+        for decimals in range(0, 7):
+            action = precision_menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(current_precision == decimals)
+            action.triggered.connect(lambda _checked=False, value=decimals, selected_row=row: self._set_table_row_precision(self.equation_table, selected_row, value))
+        stl_role_menu = menu.addMenu("STL Role")
+        current_stl_role = self._equation_stl_role(row)
+        for role, text in (("auto", "Auto"), ("lower", "Lower"), ("upper", "Upper")):
+            action = stl_role_menu.addAction(text)
+            action.setCheckable(True)
+            action.setChecked(current_stl_role == role)
+            action.triggered.connect(lambda _checked=False, selected_role=role, selected_row=row: self._set_equation_stl_role(selected_row, selected_role))
+        menu.exec(self.equation_table.viewport().mapToGlobal(pos))
+
+    def _choose_equation_row_color(self, row: int):
+        dialog = EquationColorDialog(self._equation_qcolor(row), self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        color = self._color_to_rgba_text(dialog.selected_color())
+        if dialog.apply_to_all():
+            for row in range(self.equation_table.rowCount()):
+                name_item = self.equation_table.item(row, EQ_COL_NAME)
+                if name_item is not None:
+                    name_item.setData(EQ_ROLE_COLOR, color)
+                self._apply_equation_row_color(row, color)
+        else:
+            name_item = self.equation_table.item(row, EQ_COL_NAME)
+            if name_item is not None:
+                name_item.setData(EQ_ROLE_COLOR, color)
+            self._apply_equation_row_color(row, color)
+        self._schedule_redraw()
+
+    def _show_equation_domain_dialog(self, row: int):
+        default_domain = self._default_equation_domain()
+        dialog = EquationDomainDialog(
+            self._domain_with_shared_defaults(self._equation_domain(row) or default_domain),
+            self._global_precision(),
+            self,
+            default_domain=default_domain,
+            same_axes=set(self._shared_domain_axes),
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        domain = dialog.selected_domain()
+        self._set_equation_domain(row, domain)
+        self._set_shared_domain_axes(dialog.same_axes(), domain)
+        self._sync_equation_variable_panel()
+        self._schedule_redraw()
+
+    def _set_equation_domain(self, row: int, domain: dict | None):
+        clean_domain = self._clean_equation_domain(domain)
+        name_item = self.equation_table.item(row, EQ_COL_NAME)
+        if name_item is not None:
+            name_item.setData(EQ_ROLE_DOMAIN, clean_domain)
+        button = self.equation_table.cellWidget(row, EQ_COL_DOMAIN)
+        if isinstance(button, QPushButton):
+            button.setText("Set")
+            button.setToolTip(self._equation_domain_tooltip(clean_domain))
+
+    def _default_equation_domain(self) -> dict:
+        defaults: dict[str, dict[str, float]] = {}
+        for row in range(self.variable_table.rowCount()):
+            axis = self._variable_name_at(row).strip()
+            if not axis.isidentifier() or axis in defaults:
+                continue
+            minimum, maximum, _current = self._row_values(row)
+            if minimum > maximum:
+                minimum, maximum = maximum, minimum
+            defaults[axis] = {
+                "min": float(minimum),
+                "max": float(maximum),
+                "current": float(_current),
+                "min_inclusive": self._variable_bound_inclusive(row, VAR_COL_MIN_INCLUSIVE),
+                "max_inclusive": self._variable_bound_inclusive(row, VAR_COL_MAX_INCLUSIVE),
+            }
+        for axis in ("x", "y", "z"):
+            defaults.setdefault(axis, {"min": -10.0, "max": 10.0, "current": 0.0, "min_inclusive": True, "max_inclusive": True})
+        return defaults
+
+    def _domain_with_shared_defaults(self, domain: dict | None) -> dict:
+        clean_domain = self._clean_equation_domain(domain)
+        for axis in self._shared_domain_axes:
+            shared_axis = self._shared_equation_domains.get(axis)
+            if isinstance(shared_axis, dict):
+                clean_domain[axis] = dict(shared_axis)
+        return clean_domain
+
+    def _shared_domain_for_new_equation(self) -> dict:
+        domain: dict[str, dict[str, float]] = {}
+        for axis in self._shared_domain_axes:
+            shared_axis = self._shared_equation_domains.get(axis)
+            if isinstance(shared_axis, dict):
+                domain[axis] = dict(shared_axis)
+        return domain
+
+    def _set_shared_domain_axes(self, axes: set[str], source_domain: dict):
+        clean_source = self._clean_equation_domain(source_domain)
+        default_domain = self._default_equation_domain()
+        self._shared_domain_axes = {axis for axis in axes if axis in {"x", "y", "z"}}
+        for axis in tuple(self._shared_equation_domains):
+            if axis not in self._shared_domain_axes:
+                self._shared_equation_domains.pop(axis, None)
+        for axis in self._shared_domain_axes:
+            axis_domain = clean_source.get(axis) or default_domain.get(axis) or {}
+            if axis_domain:
+                self._shared_equation_domains[axis] = dict(axis_domain)
+        self._apply_shared_domains_to_equations()
+
+    def _apply_shared_domains_to_equations(self):
+        if not getattr(self, "_shared_domain_axes", set()):
+            return
+        for row in range(self.equation_table.rowCount()):
+            domain = self._equation_domain(row)
+            for axis in self._shared_domain_axes:
+                shared_axis = self._shared_equation_domains.get(axis)
+                if isinstance(shared_axis, dict):
+                    domain[axis] = dict(shared_axis)
+            self._set_equation_domain(row, domain)
+
+    @staticmethod
+    def _clean_equation_domain(domain: dict | None) -> dict:
+        clean: dict[str, dict[str, float]] = {}
+        if not isinstance(domain, dict):
+            return clean
+        for axis in domain:
+            axis = str(axis or "").strip()
+            if not axis.isidentifier() or axis.startswith("_"):
+                continue
+            raw_axis = domain.get(axis)
+            if not isinstance(raw_axis, dict):
+                continue
+            axis_domain: dict[str, float] = {}
+            for side in ("min", "max", "current"):
+                try:
+                    value = raw_axis.get(side)
+                    if value is not None and str(value).strip() != "":
+                        axis_domain[side] = float(value)
+                except (TypeError, ValueError):
+                    continue
+            for side in ("min_inclusive", "max_inclusive"):
+                if side in raw_axis:
+                    axis_domain[side] = bool(raw_axis.get(side))
+            if "precision" in raw_axis:
+                try:
+                    axis_domain["precision"] = max(0, min(12, int(raw_axis.get("precision"))))
+                except (TypeError, ValueError):
+                    pass
+            if "min" in axis_domain and "max" in axis_domain and axis_domain["min"] > axis_domain["max"]:
+                axis_domain["min"], axis_domain["max"] = axis_domain["max"], axis_domain["min"]
+            if axis_domain:
+                clean[axis] = axis_domain
+        return clean
+
+    @staticmethod
+    def _equation_domain_tooltip(domain: dict) -> str:
+        def _format_limit(value) -> str:
+            if isinstance(value, (float, int)):
+                return f"{float(value):.12g}"
+            return str(value)
+
+        if not domain:
+            return "Domain is unrestricted. Click to set variable Min-Max limits."
+        parts = []
+        for axis in sorted(domain):
+            axis_domain = domain.get(axis) or {}
+            if axis_domain:
+                minimum = axis_domain.get("min", "-inf")
+                maximum = axis_domain.get("max", "+inf")
+                parts.append(f"{axis}: {_format_limit(minimum)}..{_format_limit(maximum)}")
+        return "Domain: " + ", ".join(parts)
+
+    def _equation_domain(self, row: int) -> dict:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        return self._clean_equation_domain(item.data(EQ_ROLE_DOMAIN) if item is not None else {})
+
+    def _apply_equation_row_color(self, row: int, color: str):
+        accent = self._color_from_text(color, row)
+        accent_opaque = QColor(accent)
+        accent_opaque.setAlpha(255)
+        row_background = QColor(accent)
+        row_background.setAlpha(max(0, min(255, accent.alpha())))
+        plain_background = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")
+        row_fill = self._blend_table_color(row_background, plain_background)
+        for column in range(self.equation_table.columnCount()):
+            item = self.equation_table.item(row, column)
+            if item is None:
+                continue
+            background = row_fill if column in EQ_COLORED_COLUMNS else plain_background
+            item.setBackground(QBrush(background))
+            item.setForeground(QBrush(QColor("#111827")))
+        for column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MAX_INCLUSIVE):
+            item = self.equation_table.item(row, column)
+            if item is not None:
+                item.setForeground(QBrush(accent_opaque))
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
+        if not self._equation_visible(row):
+            for column in EQ_COLORED_COLUMNS:
+                item = self.equation_table.item(row, column)
+                if item is not None:
+                    item.setForeground(QBrush(QColor("#94A3B8")))
+        if hasattr(self, "equation_variable_table") and row == self._current_equation_row():
+            self._apply_selected_equation_variable_table_color(row)
+
+    def _apply_selected_equation_variable_table_color(self, row: int):
+        if not hasattr(self, "equation_variable_table"):
+            return
+        if row < 0:
+            row = 0
+        accent = self._equation_qcolor(row)
+        accent.setAlpha(max(70, min(150, accent.alpha())))
+        body = self._blend_table_color(accent, QColor("#FBFBF8"))
+        header = self._blend_table_color(accent, QColor("#DFE7E4"))
+        grid = self._blend_table_color(accent, QColor("#A7B5B0"))
+        body_name = body.name()
+        header_name = header.name()
+        grid_name = grid.name()
+        self.equation_variable_table.setStyleSheet(
+            f"""
+            QTableWidget#AdvancedEquationVariableTable {{
+                border: 1px solid #5F6F6B;
+                border-radius: 5px;
+                background: {body_name};
+                gridline-color: {grid_name};
+                color: #1F2A2E;
+                font-size: 10pt;
+                padding: 0;
+            }}
+            QTableWidget#AdvancedEquationVariableTable::item {{
+                background: {body_name};
+                padding: 0;
+                margin: 0;
+            }}
+            QTableWidget#AdvancedEquationVariableTable QHeaderView::section {{
+                background: {header_name};
+                border: 0;
+                border-right: 1px solid {grid_name};
+                border-bottom: 1px solid {grid_name};
+                padding: 0;
+                color: #25312F;
+                font-size: 10pt;
+                font-weight: 600;
+            }}
+            """
+        )
+        self.equation_variable_title.setStyleSheet(f"color: {self._equation_plot_qcolor(row).name()};")
+        for variable_row in range(self.equation_variable_table.rowCount()):
+            for column in range(self.equation_variable_table.columnCount()):
+                item = self.equation_variable_table.item(variable_row, column)
+                if item is not None:
+                    item.setBackground(QBrush(body))
+                    item.setForeground(QBrush(QColor("#111827")))
+
+    @staticmethod
+    def _make_equation_bound_item(inclusive: bool, *, lower: bool) -> QTableWidgetItem:
+        item = QTableWidgetItem()
+        item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        item.setToolTip("Click to include or exclude this range limit")
+        AdvancedEquationMixin._set_equation_bound_item_state(item, inclusive, lower=lower)
+        return item
+
+    @staticmethod
+    def _set_equation_bound_item_state(item: QTableWidgetItem, inclusive: bool, *, lower: bool):
+        item.setData(Qt.ItemDataRole.UserRole, bool(inclusive))
+        if lower:
+            item.setText("[" if inclusive else "(")
+        else:
+            item.setText("]" if inclusive else ")")
+
+    def _toggle_equation_bound_item(self, item: QTableWidgetItem):
+        lower = item.column() == EQ_COL_MIN_INCLUSIVE
+        self._set_equation_bound_item_state(item, not bool(item.data(Qt.ItemDataRole.UserRole)), lower=lower)
+
+    def _toggle_variable_bound_item(self, item: QTableWidgetItem):
+        lower = item.column() == VAR_COL_MIN_INCLUSIVE
+        self._set_equation_bound_item_state(item, not bool(item.data(Qt.ItemDataRole.UserRole)), lower=lower)
+
+    def _set_equation_row_visible(self, row: int, visible: bool):
+        name_item = self.equation_table.item(row, EQ_COL_NAME)
+        if name_item is not None:
+            name_item.setData(EQ_ROLE_VISIBLE, bool(visible))
+            font = name_item.font()
+            font.setStrikeOut(not bool(visible))
+            name_item.setFont(font)
+            self._apply_equation_row_color(row, self._equation_color(row))
+        self._schedule_redraw()
+
+    def _equation_stl_role(self, row: int) -> str:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        value = str(item.data(EQ_ROLE_STL_ROLE) if item is not None else "auto").strip().lower()
+        return value if value in {"auto", "lower", "upper"} else "auto"
+
+    def _set_equation_stl_role(self, row: int, role: str):
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return
+        clean_role = str(role or "auto").strip().lower()
+        if clean_role not in {"auto", "lower", "upper"}:
+            clean_role = "auto"
+        item.setData(EQ_ROLE_STL_ROLE, clean_role)
+        label = "Auto" if clean_role == "auto" else clean_role.title()
+        item.setToolTip(f"STL Role: {label}. Right-click this row for color, active/passive, precision, and STL role settings.")
+        self.status.setText(f"STL role set to {label}.")
+
+    def _equation_entries(self) -> list[tuple[str, str]]:
+        entries = []
+        for row in range(self.equation_table.rowCount()):
+            label_item = self.equation_table.item(row, EQ_COL_NAME)
+            expression_item = self.equation_table.item(row, EQ_COL_EXPRESSION)
+            label = str(label_item.text() if label_item is not None else f"F(x{row})").strip() or f"F(x{row})"
+            expression = str(expression_item.text() if expression_item is not None else "").strip()
+            if expression:
+                entries.append((label, expression))
+        if not entries:
+            raise ValueError("Add at least one equation.")
+        return entries
+
+    def _visible_equation_rows(self) -> list[tuple[int, str, str]]:
+        entries = []
+        for row in range(self.equation_table.rowCount()):
+            if not self._equation_visible(row):
+                continue
+            label_item = self.equation_table.item(row, EQ_COL_NAME)
+            expression_item = self.equation_table.item(row, EQ_COL_EXPRESSION)
+            label = str(label_item.text() if label_item is not None else f"F(x{row})").strip() or f"F(x{row})"
+            expression = str(expression_item.text() if expression_item is not None else "").strip()
+            if expression:
+                entries.append((row, label, expression))
+        return entries
+
+    def _equation_visible(self, row: int) -> bool:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return True
+        value = item.data(EQ_ROLE_VISIBLE)
+        return True if value is None else bool(value)
+
+    @staticmethod
+    def _color_to_rgba_text(color: QColor) -> str:
+        return f"#{color.red():02X}{color.green():02X}{color.blue():02X}{color.alpha():02X}"
+
+    @staticmethod
+    def _default_equation_color(row: int) -> QColor:
+        color = QColor(ADVANCED_EQUATION_COLORS[row % len(ADVANCED_EQUATION_COLORS)])
+        color.setAlpha(ADVANCED_COLOR_ALPHA)
+        return color
+
+    def _color_from_text(self, value: str, row: int) -> QColor:
+        text = str(value or "").strip()
+        if len(text) == 9 and text.startswith("#"):
+            try:
+                color = QColor(int(text[1:3], 16), int(text[3:5], 16), int(text[5:7], 16), int(text[7:9], 16))
+                if color.isValid():
+                    return color
+            except ValueError:
+                pass
+        color = QColor(text)
+        if color.isValid():
+            color.setAlpha(ADVANCED_COLOR_ALPHA if color.alpha() >= 255 else color.alpha())
+            return color
+        return self._default_equation_color(row)
+
+    def _equation_qcolor(self, row: int) -> QColor:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        return self._color_from_text(str(item.data(EQ_ROLE_COLOR) if item is not None else ""), row)
+
+    def _equation_color(self, row: int) -> str:
+        return self._color_to_rgba_text(self._equation_qcolor(row))
+
+    def _equation_rgb_color(self, row: int) -> str:
+        return self._equation_plot_qcolor(row).name()
+
+    def _equation_plot_qcolor(self, row: int) -> QColor:
+        color = QColor(self._equation_qcolor(row))
+        color.setAlpha(255)
+        return color
+
+    def _equation_matplotlib_rgba(self, row: int) -> tuple[float, float, float, float]:
+        color = self._equation_plot_qcolor(row)
+        return (color.redF(), color.greenF(), color.blueF(), color.alphaF())
+
+    @staticmethod
+    def _blend_table_color(color: QColor, base: QColor) -> QColor:
+        alpha = max(0.0, min(1.0, color.alphaF()))
+        blended = QColor(
+            round(color.red() * alpha + base.red() * (1.0 - alpha)),
+            round(color.green() * alpha + base.green() * (1.0 - alpha)),
+            round(color.blue() * alpha + base.blue() * (1.0 - alpha)),
+        )
+        blended.setAlpha(255)
+        return blended
+
+    def _equation_range_spin_at(self, row: int, column: int) -> CompactDoubleButtonStepper | None:
+        widget = self.equation_table.cellWidget(row, column)
+        return widget if isinstance(widget, CompactDoubleButtonStepper) else None
+
+    def _equation_range(self, row: int) -> tuple[float, float]:
+        minimum_spin = self._equation_range_spin_at(row, EQ_COL_MIN)
+        maximum_spin = self._equation_range_spin_at(row, EQ_COL_MAX)
+        minimum = float(minimum_spin.value()) if minimum_spin is not None else -10.0
+        maximum = float(maximum_spin.value()) if maximum_spin is not None else 10.0
+        return (minimum, maximum) if minimum <= maximum else (maximum, minimum)
+
+    def _equation_bound_inclusive(self, row: int, column: int) -> bool:
+        item = self.equation_table.item(row, column)
+        return item is None or bool(item.data(Qt.ItemDataRole.UserRole))
+
+    def _equation_range_text(self, row: int) -> str:
+        minimum, maximum = self._equation_range(row)
+        lower = "[" if self._equation_bound_inclusive(row, EQ_COL_MIN_INCLUSIVE) else "("
+        upper = "]" if self._equation_bound_inclusive(row, EQ_COL_MAX_INCLUSIVE) else ")"
+        return f"F={lower}{minimum:.4g},{maximum:.4g}{upper}"
+
+    def _equation_range_mask(self, row: int, values) -> np.ndarray:
+        minimum, maximum = self._equation_range(row)
+        value_array = np.asarray(values, dtype=float)
+        lower_mask = value_array >= minimum if self._equation_bound_inclusive(row, EQ_COL_MIN_INCLUSIVE) else value_array > minimum
+        upper_mask = value_array <= maximum if self._equation_bound_inclusive(row, EQ_COL_MAX_INCLUSIVE) else value_array < maximum
+        return np.isfinite(value_array) & lower_mask & upper_mask
+
+    def _on_global_precision_changed(self, value: int):
+        self._apply_precision_to_all_numeric_rows()
+        self._schedule_redraw()
+
+    def _show_precision_row_menu(self, table: QTableWidget, position):
+        row = table.rowAt(position.y())
+        if row < 0:
+            return
+        menu = QMenu(self)
+        current = self._table_row_precision(table, row)
+        global_action = menu.addAction(f"Use global precision ({self._global_precision()})")
+        global_action.setCheckable(True)
+        global_action.setChecked(current is None)
+        global_action.triggered.connect(lambda _checked=False, target=table, selected=row: self._set_table_row_precision(target, selected, None))
+        menu.addSeparator()
+        for decimals in range(0, 7):
+            action = menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(current == decimals)
+            action.triggered.connect(lambda _checked=False, value=decimals, target=table, selected=row: self._set_table_row_precision(target, selected, value))
+        menu.exec(table.viewport().mapToGlobal(position))
+
+    def _show_implicit_precision_menu(self, spin: CompactDoubleButtonStepper, field: str, position):
+        menu = QMenu(self)
+        current = self._implicit_field_precision(field)
+        for decimals in range(0, 7):
+            action = menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(decimals == current)
+            action.triggered.connect(lambda _checked=False, value=decimals, name=field: self._set_implicit_field_precision(name, value))
+        menu.exec(spin.mapToGlobal(position))
+
+    def _implicit_field_precision(self, field: str) -> int:
+        if field == "iso":
+            return max(0, min(12, int(getattr(self, "_implicit_iso_precision", 1))))
+        if field == "thickness":
+            return max(0, min(12, int(getattr(self, "_implicit_thickness_precision", 1))))
+        return 1
+
+    def _set_implicit_field_precision(self, field: str, decimals: int):
+        decimals = max(0, min(12, int(decimals)))
+        if field == "iso":
+            self._implicit_iso_precision = decimals
+            spin = getattr(self, "implicit_iso_spin", None)
+        elif field == "thickness":
+            self._implicit_thickness_precision = decimals
+            spin = getattr(self, "implicit_thickness_spin", None)
+        else:
+            return
+        if isinstance(spin, CompactDoubleButtonStepper):
+            spin.setDecimals(decimals)
+            spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
+        self._schedule_redraw()
+
+    def _set_table_row_precision(self, table: QTableWidget, row: int, precision: int | None):
+        if row < 0:
+            return
+        clean_precision = None if precision is None else max(0, min(12, int(precision)))
+        if table is self.equation_table:
+            item = table.item(row, EQ_COL_NAME)
+            if item is not None:
+                item.setData(EQ_ROLE_PRECISION, clean_precision)
+            self._apply_precision_to_equation_row(row)
+        elif table is self.variable_table:
+            item = table.item(row, VAR_COL_NAME)
+            if item is not None:
+                item.setData(VAR_ROLE_PRECISION, clean_precision)
+            self._apply_precision_to_variable_row(row)
+        elif table is self.equation_variable_table:
+            item = table.item(row, VAR_COL_NAME)
+            if item is not None:
+                item.setData(VAR_ROLE_PRECISION, clean_precision)
+            self._apply_precision_to_equation_variable_row(row)
+            self._save_equation_variable_panel_to_domain()
+        self._schedule_redraw()
+
+    def _table_row_precision(self, table: QTableWidget, row: int) -> int | None:
+        if row < 0:
+            return None
+        if table is self.equation_table:
+            item = table.item(row, EQ_COL_NAME)
+            value = item.data(EQ_ROLE_PRECISION) if item is not None else None
+        else:
+            item = table.item(row, VAR_COL_NAME)
+            value = item.data(VAR_ROLE_PRECISION) if item is not None else None
+        if value is None or value == "":
+            return None
+        try:
+            return max(0, min(12, int(value)))
+        except (TypeError, ValueError):
+            return None
+
+    def _effective_table_row_precision(self, table: QTableWidget, row: int) -> int:
+        override = self._table_row_precision(table, row)
+        return self._global_precision() if override is None else override
+
+    @staticmethod
+    def _apply_precision_to_spin(spin: CompactDoubleButtonStepper | None, decimals: int):
+        if not isinstance(spin, CompactDoubleButtonStepper):
+            return
+        decimals = max(0, min(12, int(decimals)))
+        spin.setDecimals(decimals)
+        spin.setSingleStep(10 ** (-decimals) if decimals else 1.0)
+
+    def _apply_precision_to_equation_row(self, row: int):
+        decimals = self._effective_table_row_precision(self.equation_table, row)
+        for column in (EQ_COL_MIN, EQ_COL_MAX):
+            self._apply_precision_to_spin(self._equation_range_spin_at(row, column), decimals)
+
+    def _apply_precision_to_variable_row(self, row: int):
+        decimals = self._effective_table_row_precision(self.variable_table, row)
+        for column in (VAR_COL_MIN, VAR_COL_MAX, VAR_COL_VALUE):
+            self._apply_precision_to_spin(self._spin_at(row, column), decimals)
+
+    def _apply_precision_to_equation_variable_row(self, row: int):
+        decimals = self._effective_table_row_precision(self.equation_variable_table, row)
+        for column in (VAR_COL_MIN, VAR_COL_MAX, VAR_COL_VALUE):
+            self._apply_precision_to_spin(self._equation_variable_spin_at(row, column), decimals)
+
+    def _apply_precision_to_all_numeric_rows(self):
+        if hasattr(self, "equation_table"):
+            for row in range(self.equation_table.rowCount()):
+                self._apply_precision_to_equation_row(row)
+        if hasattr(self, "variable_table"):
+            for row in range(self.variable_table.rowCount()):
+                self._apply_precision_to_variable_row(row)
+        if hasattr(self, "equation_variable_table"):
+            for row in range(self.equation_variable_table.rowCount()):
+                self._apply_precision_to_equation_variable_row(row)
+
+    def _on_equation_range_changed(self, row: int, _value: float):
+        self._schedule_redraw()
+
+    def _equation_aliases(self, entries: list[tuple[str, str]]) -> set[str]:
+        return {symbol for symbol in (advanced_equation_symbol(label) for label, _expression in entries) if symbol}
+
