@@ -2193,18 +2193,23 @@ class AdvancedEquationDialog(QDialog):
         equation_context = {}
         point_context = {}
         show_point = self._show_graph_point()
+        skipped_parts = []
         for index, (label, expression) in enumerate(equations):
-            result = evaluate_advanced_surface(
-                expression,
-                variables,
-                x_name,
-                y_name,
-                samples=SURFACE_SAMPLE_COUNT,
-                context_overrides=equation_context,
-                point_context_overrides=point_context,
-                callable_aliases=aliases,
-                angle_unit=self._angle_unit(),
-            )
+            try:
+                result = evaluate_advanced_surface(
+                    expression,
+                    variables,
+                    x_name,
+                    y_name,
+                    samples=SURFACE_SAMPLE_COUNT,
+                    context_overrides=equation_context,
+                    point_context_overrides=point_context,
+                    callable_aliases=aliases,
+                    angle_unit=self._angle_unit(),
+                )
+            except Exception as exc:
+                skipped_parts.append(f"{label}: {exc}")
+                continue
             z_values = np.where(np.isfinite(result.z_grid), result.z_grid, np.nan)
             symbol = advanced_equation_symbol(label)
             if symbol:
@@ -2246,7 +2251,7 @@ class AdvancedEquationDialog(QDialog):
             status_parts.append(f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, z={result.point_z:.4g}, {self._equation_range_text(index)}")
         if first_result is None:
             plotter.render()
-            self.status.setText("No visible equations.")
+            self.status.setText("No visible equations." + (f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""))
             return
         plotter.show_grid(
             xtitle=first_result.x_name,
@@ -2267,7 +2272,7 @@ class AdvancedEquationDialog(QDialog):
         self._add_pyvista_scene_axes(plotter)
         self._apply_pyvista_camera()
         plotter.render()
-        self.status.setText(" | ".join(status_parts))
+        self.status.setText(" | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
     def _implicit_resolution(self) -> int:
         for button in getattr(self, "implicit_resolution_buttons", {}).values():
@@ -2442,18 +2447,23 @@ class AdvancedEquationDialog(QDialog):
         equation_context = {}
         point_context = {}
         show_point = self._show_graph_point()
+        skipped_parts = []
         for index, (label, expression) in enumerate(equations):
-            result = evaluate_advanced_surface(
-                expression,
-                variables,
-                x_name,
-                y_name,
-                samples=sample_count,
-                context_overrides=equation_context,
-                point_context_overrides=point_context,
-                callable_aliases=aliases,
-                angle_unit=self._angle_unit(),
-            )
+            try:
+                result = evaluate_advanced_surface(
+                    expression,
+                    variables,
+                    x_name,
+                    y_name,
+                    samples=sample_count,
+                    context_overrides=equation_context,
+                    point_context_overrides=point_context,
+                    callable_aliases=aliases,
+                    angle_unit=self._angle_unit(),
+                )
+            except Exception as exc:
+                skipped_parts.append(f"{label}: {exc}")
+                continue
             z_values = np.where(np.isfinite(result.z_grid), result.z_grid, np.nan)
             symbol = advanced_equation_symbol(label)
             if symbol:
@@ -2487,7 +2497,7 @@ class AdvancedEquationDialog(QDialog):
             status_parts.append(f"{point_label}, {self._equation_range_text(index)}")
         if first_result is None:
             self.matplot_canvas.draw_idle()
-            self.status.setText("No visible equations.")
+            self.status.setText("No visible equations." + (f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""))
             return
         axes.set_xlabel(first_result.x_name, labelpad=6)
         axes.set_ylabel(first_result.y_name, labelpad=6)
@@ -2502,7 +2512,7 @@ class AdvancedEquationDialog(QDialog):
         axes.tick_params(axis="z", labelsize=8, colors="#334155")
         self.matplot_figure.subplots_adjust(left=0.02, right=0.96, bottom=0.05, top=0.96)
         self.matplot_canvas.draw_idle()
-        self.status.setText(" | ".join(status_parts))
+        self.status.setText(" | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
     def _draw_visible_surface_point(self, axes, result, z_values, point_label: str, *, color: str = "#DC2626", offset_index: int = 0):
         finite_z = z_values[np.isfinite(z_values)]
