@@ -850,11 +850,9 @@ class AdvancedEquationDialog(QDialog):
         self.mode_group.setExclusive(True)
         self.btn_mode_2d = self._make_graph_toolbar_button("2D", 30, "2D graph", checkable=True)
         self.btn_mode_3d = self._make_graph_toolbar_button("3D", 30, "3D graph", checkable=True)
-        self.btn_mode_implicit = self._make_graph_toolbar_button("Implicit", 62, "Implicit F(x,y,z) surface", checkable=True)
         self.btn_mode_2d.setChecked(True)
         self.mode_group.addButton(self.btn_mode_2d)
         self.mode_group.addButton(self.btn_mode_3d)
-        self.mode_group.addButton(self.btn_mode_implicit)
         self.mode_group.buttonClicked.connect(lambda _button: self._set_plot_mode())
 
     def _build_top_settings_toolbar(self) -> QFrame:
@@ -863,12 +861,11 @@ class AdvancedEquationDialog(QDialog):
         row = QHBoxLayout(toolbar)
         row.setContentsMargins(8, 5, 8, 5)
         row.setSpacing(6)
-        row.addWidget(self.btn_mode_2d)
-        row.addWidget(self.btn_mode_3d)
-        row.addWidget(self.btn_mode_implicit)
-        row.addSpacing(10)
         row.addWidget(self.btn_matplot_engine)
         row.addWidget(self.btn_pyvista_engine)
+        row.addWidget(self.btn_mode_2d)
+        row.addWidget(self.btn_mode_3d)
+        row.addSpacing(10)
         row.addWidget(self.btn_show_point)
         row.addSpacing(10)
         row.addWidget(self.btn_angle_degree)
@@ -972,7 +969,7 @@ class AdvancedEquationDialog(QDialog):
         return button
 
     def _plot_mode(self) -> str:
-        if getattr(self, "btn_mode_implicit", None) is not None and self.btn_mode_implicit.isChecked():
+        if self._equation_type() == "Implicit":
             return "Implicit"
         return "3D" if self.btn_mode_3d.isChecked() else "2D"
 
@@ -987,10 +984,6 @@ class AdvancedEquationDialog(QDialog):
             name = "Explicit"
         button = self.equation_type_buttons[name]
         button.setChecked(True)
-        if name == "Implicit":
-            self.btn_mode_implicit.setChecked(True)
-        elif name == "Explicit" and self.btn_mode_implicit.isChecked():
-            self.btn_mode_2d.setChecked(True)
         self._sync_graph_toolbar_state()
         if schedule:
             self._schedule_redraw()
@@ -999,9 +992,7 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _set_plot_mode(self):
-        if self._plot_mode() == "Implicit":
-            self._set_equation_type("Implicit", schedule=False)
-        elif self._equation_type() == "Implicit":
+        if self._equation_type() == "Implicit":
             self._set_equation_type("Explicit", schedule=False)
         self._sync_graph_toolbar_state()
         self._schedule_redraw()
@@ -1874,9 +1865,8 @@ class AdvancedEquationDialog(QDialog):
         else:
             self.btn_angle_radian.setChecked(True)
         plot_mode = str(payload.get("plot_mode") or "2D")
-        self.btn_mode_implicit.setChecked(plot_mode == "Implicit")
         self.btn_mode_3d.setChecked(plot_mode == "3D")
-        self.btn_mode_2d.setChecked(not self.btn_mode_3d.isChecked() and not self.btn_mode_implicit.isChecked())
+        self.btn_mode_2d.setChecked(not self.btn_mode_3d.isChecked())
         equation_type = str(payload.get("equation_type") or ("Implicit" if plot_mode == "Implicit" else "Explicit"))
         self._set_equation_type(equation_type, schedule=False)
         use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))

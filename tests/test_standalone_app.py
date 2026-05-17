@@ -175,7 +175,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('"equation_type": self._equation_type()', source)
         self.assertIn('equation_type = str(payload.get("equation_type")', source)
         self.assertIn('IMPLICIT_RESOLUTION_PRESETS = {"Low": 32, "Med": 48, "High": 64}', source)
-        self.assertIn('self.btn_mode_implicit = self._make_graph_toolbar_button("Implicit"', source)
+        self.assertNotIn('self.btn_mode_implicit = self._make_graph_toolbar_button("Implicit"', source)
+        self.assertIn('if self._equation_type() == "Implicit":', source)
         self.assertIn("self.implicit_expression_edit = QLineEdit", source)
         self.assertIn("sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", source)
         self.assertIn("self.implicit_iso_spin", source)
@@ -283,11 +284,10 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("def _build_graph_mode_toolbar", source)
         top_settings_block = source[source.index("def _build_top_settings_toolbar"):source.index("def _angle_unit")]
         expected_graph_order = [
-            "btn_mode_2d",
-            "btn_mode_3d",
-            "btn_mode_implicit",
             "btn_matplot_engine",
             "btn_pyvista_engine",
+            "btn_mode_2d",
+            "btn_mode_3d",
             "btn_show_point",
             "btn_angle_degree",
             "btn_angle_radian",
