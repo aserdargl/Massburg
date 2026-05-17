@@ -173,11 +173,11 @@ EQ_COL_MIN_INCLUSIVE = 1
 EQ_COL_MIN = 2
 EQ_COL_MAX = 3
 EQ_COL_MAX_INCLUSIVE = 4
-EQ_COL_VISIBLE = 5
-EQ_COL_NAME = 6
-EQ_COL_EXPRESSION = 7
+EQ_COL_NAME = 5
+EQ_COL_EXPRESSION = 6
+EQ_ROLE_COLOR = int(Qt.ItemDataRole.UserRole)
+EQ_ROLE_VISIBLE = int(Qt.ItemDataRole.UserRole) + 1
 EQ_COLORED_COLUMNS = {
-    EQ_COL_VISIBLE,
     EQ_COL_NAME,
     EQ_COL_EXPRESSION,
 }
@@ -447,9 +447,9 @@ class AdvancedEquationDialog(QDialog):
         equation_row = QVBoxLayout()
         equation_row.setContentsMargins(0, 0, 0, 0)
         equation_row.setSpacing(5)
-        self.equation_table = QTableWidget(0, 8)
+        self.equation_table = QTableWidget(0, 7)
         self.equation_table.setObjectName("AdvancedEquationTable")
-        self.equation_table.setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "V", "Name", "Equation"])
+        self.equation_table.setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "Name", "Equation"])
         self.equation_table.verticalHeader().hide()
         self.equation_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.equation_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -464,7 +464,6 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setColumnWidth(EQ_COL_MIN, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)
-        self.equation_table.setColumnWidth(EQ_COL_VISIBLE, 24)
         self.equation_table.setColumnWidth(EQ_COL_NAME, 55)
         self.equation_table.setMinimumHeight(96)
         self.equation_table.setMaximumHeight(150)
@@ -1477,18 +1476,10 @@ class AdvancedEquationDialog(QDialog):
         minimum_inclusive_item = self._make_equation_bound_item(True, lower=True)
         maximum_inclusive_item = self._make_equation_bound_item(True, lower=False)
         color = self._color_to_rgba_text(self._default_equation_color(row))
-        visible_item = QTableWidgetItem("")
-        visible_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-        visible_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-        visible_item.setToolTip("Show or hide this function")
-        visible_font = QFont()
-        visible_font.setPointSize(11)
-        visible_font.setBold(True)
-        visible_item.setFont(visible_font)
-        self._set_equation_visible_item_state(visible_item, True)
         name_item = QTableWidgetItem(str(label or f"F(x{row})"))
-        name_item.setData(Qt.ItemDataRole.UserRole, color)
-        name_item.setToolTip("Right-click this row to choose its color")
+        name_item.setData(EQ_ROLE_COLOR, color)
+        name_item.setData(EQ_ROLE_VISIBLE, True)
+        name_item.setToolTip("Right-click this row for color and active/passive settings")
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
         expression_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -1497,7 +1488,6 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setCellWidget(row, EQ_COL_MIN, minimum_spin)
         self.equation_table.setCellWidget(row, EQ_COL_MAX, maximum_spin)
         self.equation_table.setItem(row, EQ_COL_MAX_INCLUSIVE, maximum_inclusive_item)
-        self.equation_table.setItem(row, EQ_COL_VISIBLE, visible_item)
         self.equation_table.setItem(row, EQ_COL_NAME, name_item)
         self.equation_table.setItem(row, EQ_COL_EXPRESSION, expression_item)
         self._apply_equation_row_color(row, color)
@@ -1529,18 +1519,20 @@ class AdvancedEquationDialog(QDialog):
             self._toggle_equation_bound_item(item)
             self._schedule_redraw()
             return
-        if item.column() != EQ_COL_VISIBLE:
-            return
-        self._set_equation_visible_item_state(item, not self._equation_visible(item.row()))
-        self._schedule_redraw()
+        return
 
     def _show_equation_context_menu(self, pos):
         item = self.equation_table.itemAt(pos)
-        if item is None:
+        index = self.equation_table.indexAt(pos)
+        if item is None and not index.isValid():
             return
-        row = item.row()
-        self.equation_table.setCurrentCell(row, item.column())
+        row = item.row() if item is not None else index.row()
+        column = item.column() if item is not None else index.column()
+        self.equation_table.setCurrentCell(row, column)
         menu = QMenu(self.equation_table)
+        visible_action = menu.addAction("Set passive" if self._equation_visible(row) else "Set active")
+        visible_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_visible(selected_row, not self._equation_visible(selected_row)))
+        menu.addSeparator()
         color_action = menu.addAction("Color...")
         color_action.triggered.connect(lambda _checked=False, selected_row=row: self._choose_equation_row_color(selected_row))
         menu.exec(self.equation_table.viewport().mapToGlobal(pos))
@@ -1554,12 +1546,12 @@ class AdvancedEquationDialog(QDialog):
             for row in range(self.equation_table.rowCount()):
                 name_item = self.equation_table.item(row, EQ_COL_NAME)
                 if name_item is not None:
-                    name_item.setData(Qt.ItemDataRole.UserRole, color)
+                    name_item.setData(EQ_ROLE_COLOR, color)
                 self._apply_equation_row_color(row, color)
         else:
             name_item = self.equation_table.item(row, EQ_COL_NAME)
             if name_item is not None:
-                name_item.setData(Qt.ItemDataRole.UserRole, color)
+                name_item.setData(EQ_ROLE_COLOR, color)
             self._apply_equation_row_color(row, color)
         self._schedule_redraw()
 
@@ -1585,9 +1577,11 @@ class AdvancedEquationDialog(QDialog):
                 font = item.font()
                 font.setBold(True)
                 item.setFont(font)
-        visible_item = self.equation_table.item(row, EQ_COL_VISIBLE)
-        if visible_item is not None:
-            visible_item.setForeground(QBrush(accent_opaque if self._equation_visible(row) else QColor("#94A3B8")))
+        if not self._equation_visible(row):
+            for column in EQ_COLORED_COLUMNS:
+                item = self.equation_table.item(row, column)
+                if item is not None:
+                    item.setForeground(QBrush(QColor("#94A3B8")))
 
     @staticmethod
     def _make_equation_bound_item(inclusive: bool, *, lower: bool) -> QTableWidgetItem:
@@ -1610,10 +1604,15 @@ class AdvancedEquationDialog(QDialog):
         lower = item.column() == EQ_COL_MIN_INCLUSIVE
         self._set_equation_bound_item_state(item, not bool(item.data(Qt.ItemDataRole.UserRole)), lower=lower)
 
-    @staticmethod
-    def _set_equation_visible_item_state(item: QTableWidgetItem, visible: bool):
-        item.setData(Qt.ItemDataRole.UserRole, bool(visible))
-        item.setText("on" if visible else "-")
+    def _set_equation_row_visible(self, row: int, visible: bool):
+        name_item = self.equation_table.item(row, EQ_COL_NAME)
+        if name_item is not None:
+            name_item.setData(EQ_ROLE_VISIBLE, bool(visible))
+            font = name_item.font()
+            font.setStrikeOut(not bool(visible))
+            name_item.setFont(font)
+            self._apply_equation_row_color(row, self._equation_color(row))
+        self._schedule_redraw()
 
     def _equation_entries(self) -> list[tuple[str, str]]:
         entries = []
@@ -1642,8 +1641,11 @@ class AdvancedEquationDialog(QDialog):
         return entries
 
     def _equation_visible(self, row: int) -> bool:
-        item = self.equation_table.item(row, EQ_COL_VISIBLE)
-        return item is None or bool(item.data(Qt.ItemDataRole.UserRole))
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return True
+        value = item.data(EQ_ROLE_VISIBLE)
+        return True if value is None else bool(value)
 
     @staticmethod
     def _color_to_rgba_text(color: QColor) -> str:
@@ -1672,7 +1674,7 @@ class AdvancedEquationDialog(QDialog):
 
     def _equation_qcolor(self, row: int) -> QColor:
         item = self.equation_table.item(row, EQ_COL_NAME)
-        return self._color_from_text(str(item.data(Qt.ItemDataRole.UserRole) if item is not None else ""), row)
+        return self._color_from_text(str(item.data(EQ_ROLE_COLOR) if item is not None else ""), row)
 
     def _equation_color(self, row: int) -> str:
         return self._color_to_rgba_text(self._equation_qcolor(row))
@@ -1922,11 +1924,9 @@ class AdvancedEquationDialog(QDialog):
             color = str(equation.get("color") or ADVANCED_EQUATION_COLORS[index % len(ADVANCED_EQUATION_COLORS)])
             name_item = self.equation_table.item(row, EQ_COL_NAME)
             if name_item is not None:
-                name_item.setData(Qt.ItemDataRole.UserRole, color)
+                name_item.setData(EQ_ROLE_COLOR, color)
+            self._set_equation_row_visible(row, bool(equation.get("visible", True)))
             self._apply_equation_row_color(row, color)
-            visible_item = self.equation_table.item(row, EQ_COL_VISIBLE)
-            if visible_item is not None:
-                self._set_equation_visible_item_state(visible_item, bool(equation.get("visible", True)))
         if self.equation_table.rowCount() <= 0:
             self._add_equation_row("F(x)", "sin(x)")
 
