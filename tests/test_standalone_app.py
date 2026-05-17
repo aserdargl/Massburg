@@ -62,11 +62,24 @@ class StandaloneAppTest(unittest.TestCase):
     def test_equation_bound_columns_stay_tight(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
+        self.assertIn('setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "C", "V", "Name", "Equation"])', source)
+        self.assertIn("SelectionBehavior.SelectItems", source)
+        self.assertIn("self.equation_table.setShowGrid(False)", source)
         self.assertIn("horizontalHeader().setMinimumSectionSize(12)", source)
         self.assertIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 14)", source)
         self.assertIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)", source)
         self.assertNotIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 22)", source)
         self.assertNotIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 22)", source)
+
+    def test_equation_table_uses_clean_swatch_only_row_color(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn("gridline-color: transparent", source)
+        self.assertIn("QTableWidget#AdvancedEquationTable::item:selected", source)
+        self.assertIn('base = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")', source)
+        self.assertIn("color_item.setBackground(QBrush(accent))", source)
+        self.assertIn("item.setText(\"on\" if visible else \"-\")", source)
+        self.assertNotIn("setBackground(QBrush(background))", source)
 
     def test_matplot_pyvista_engine_buttons_replace_resolution_path(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")

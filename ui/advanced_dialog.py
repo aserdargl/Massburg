@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import json
 import os
@@ -330,12 +330,13 @@ class AdvancedEquationDialog(QDialog):
         equation_row.setSpacing(5)
         self.equation_table = QTableWidget(0, 9)
         self.equation_table.setObjectName("AdvancedEquationTable")
-        self.equation_table.setHorizontalHeaderLabels(["Prec", "", "Min", "Max", "", "", "", "Name", "Equation"])
+        self.equation_table.setHorizontalHeaderLabels(["Prec", "[", "Min", "Max", "]", "C", "V", "Name", "Equation"])
         self.equation_table.verticalHeader().hide()
-        self.equation_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.equation_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.equation_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.equation_table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.equation_table.horizontalHeader().setMinimumSectionSize(12)
+        self.equation_table.setShowGrid(False)
         for column in range(EQ_COL_EXPRESSION):
             self.equation_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
         self.equation_table.horizontalHeader().setSectionResizeMode(EQ_COL_EXPRESSION, QHeaderView.ResizeMode.Stretch)
@@ -344,8 +345,8 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.setColumnWidth(EQ_COL_MIN, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)
-        self.equation_table.setColumnWidth(EQ_COL_COLOR, 24)
-        self.equation_table.setColumnWidth(EQ_COL_VISIBLE, 22)
+        self.equation_table.setColumnWidth(EQ_COL_COLOR, 20)
+        self.equation_table.setColumnWidth(EQ_COL_VISIBLE, 24)
         self.equation_table.setColumnWidth(EQ_COL_NAME, 65)
         self.equation_table.setMinimumHeight(90)
         self.equation_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -1028,17 +1029,22 @@ class AdvancedEquationDialog(QDialog):
                 border: 1px solid #D7E3EE;
                 border-radius: 5px;
                 background: #FFFFFF;
-                gridline-color: #E2E8F0;
+                gridline-color: transparent;
                 color: #111827;
                 font-size: 10pt;
                 padding: 0;
             }
             QTableWidget#AdvancedEquationTable::item {
-                padding: 0 3px;
+                padding: 0 4px;
                 margin: 0;
+                border-bottom: 1px solid #E2E8F0;
+            }
+            QTableWidget#AdvancedEquationTable::item:selected {
+                background: #F1F5F9;
+                color: #111827;
             }
             QTableWidget#AdvancedEquationTable QHeaderView::section {
-                background: #EAF4FB;
+                background: #F8FAFC;
                 border: 0;
                 border-right: 1px solid #D7E3EE;
                 border-bottom: 1px solid #D7E3EE;
@@ -1147,6 +1153,7 @@ class AdvancedEquationDialog(QDialog):
         color_item = QTableWidgetItem("")
         color_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
         color_item.setData(Qt.ItemDataRole.UserRole, color)
+        color_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         color_item.setToolTip("Click to choose this function color")
         visible_item = QTableWidgetItem("")
         visible_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
@@ -1229,14 +1236,30 @@ class AdvancedEquationDialog(QDialog):
         self._schedule_redraw()
 
     def _apply_equation_row_color(self, row: int, color: str):
-        background = self._color_from_text(color, row)
-        luminance = 0.299 * background.red() + 0.587 * background.green() + 0.114 * background.blue()
-        foreground = QColor("#111827" if luminance > 150 else "#FFFFFF")
+        accent = self._color_from_text(color, row)
+        accent_opaque = QColor(accent)
+        accent_opaque.setAlpha(255)
+        base = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")
         for column in range(self.equation_table.columnCount()):
             item = self.equation_table.item(row, column)
+            if item is None:
+                continue
+            item.setBackground(QBrush(base))
+            item.setForeground(QBrush(QColor("#111827")))
+        color_item = self.equation_table.item(row, EQ_COL_COLOR)
+        if color_item is not None:
+            color_item.setBackground(QBrush(accent))
+            color_item.setForeground(QBrush(accent_opaque))
+        for column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MAX_INCLUSIVE):
+            item = self.equation_table.item(row, column)
             if item is not None:
-                item.setBackground(QBrush(background))
-                item.setForeground(QBrush(foreground))
+                item.setForeground(QBrush(accent_opaque))
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
+        visible_item = self.equation_table.item(row, EQ_COL_VISIBLE)
+        if visible_item is not None:
+            visible_item.setForeground(QBrush(accent_opaque if self._equation_visible(row) else QColor("#94A3B8")))
 
     @staticmethod
     def _make_equation_bound_item(inclusive: bool, *, lower: bool) -> QTableWidgetItem:
@@ -1262,7 +1285,7 @@ class AdvancedEquationDialog(QDialog):
     @staticmethod
     def _set_equation_visible_item_state(item: QTableWidgetItem, visible: bool):
         item.setData(Qt.ItemDataRole.UserRole, bool(visible))
-        item.setText("✓" if visible else "-")
+        item.setText("on" if visible else "-")
 
     def _equation_entries(self) -> list[tuple[str, str]]:
         entries = []
