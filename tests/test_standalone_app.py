@@ -255,6 +255,11 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("self._schedule_redraw(preserve_view=True)", source)
         self.assertIn("previous_view_range = self.plot_widget.viewRange() if preserve_view else None", source)
         self.assertIn("self.plot_widget.setRange(xRange=previous_view_range[0], yRange=previous_view_range[1], padding=0)", source)
+        self.assertIn('self.plot_widget.setTitle(f"{self._equation_type()} example", color="#0F172A", size="10pt")', source)
+        self.assertIn('self.plot_widget.setLabel("left", "<i>F</i>"', source)
+        self.assertIn('axes.set_title(title, fontsize=10, fontweight="semibold"', source)
+        self.assertIn('axes.set_xlabel(f"${first_result.x_name}$"', source)
+        self.assertIn('axis._axinfo["grid"]["linewidth"] = 0.65', source)
         self.assertIn("show_point and bool(self._equation_range_mask", source)
 
     def test_save_as_uses_same_advanced_state_payload(self):

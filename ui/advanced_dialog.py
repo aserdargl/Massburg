@@ -597,6 +597,11 @@ class AdvancedEquationDialog(QDialog):
         self.plot_widget.setBackground("#FFFFFF")
         self.plot_widget.showGrid(x=True, y=True, alpha=0.22)
         self.plot_widget.setLabel("left", "y")
+        self.plot_widget.setTitle("")
+        self.plot_widget.getAxis("left").setPen(pg.mkPen("#334155", width=1))
+        self.plot_widget.getAxis("bottom").setPen(pg.mkPen("#334155", width=1))
+        self.plot_widget.getAxis("left").setTextPen(pg.mkPen("#0F172A"))
+        self.plot_widget.getAxis("bottom").setTextPen(pg.mkPen("#0F172A"))
         self.plot_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.plot_curve_items = []
         self.point_items = []
@@ -2228,7 +2233,7 @@ class AdvancedEquationDialog(QDialog):
                         first_visible_result = result
                     color = self._equation_plot_qcolor(index)
                     y_values = np.where(range_mask, result.y_values, np.nan)
-                    curve = self.plot_widget.plot(result.x_values, y_values, pen=pg.mkPen(color, width=2))
+                    curve = self.plot_widget.plot(result.x_values, y_values, pen=pg.mkPen(color, width=2.4))
                     self.plot_curve_items.append(curve)
                     point_visible = show_point and bool(self._equation_range_mask(index, np.array([result.point_y]))[0])
                     if point_visible:
@@ -2242,7 +2247,10 @@ class AdvancedEquationDialog(QDialog):
                         self.point_items.append(point)
                         self.point_labels.append(point_label)
                     status_parts.append(f"{label}: {result.sweep_name}={result.point_x:.4g}, y={result.point_y:.4g}, {self._equation_range_text(index)}")
-                self.plot_widget.setLabel("bottom", first_visible_result.sweep_name if first_visible_result is not None else self._sweep_name(variables))
+                bottom_label = first_visible_result.sweep_name if first_visible_result is not None else self._sweep_name(variables)
+                self.plot_widget.setTitle(f"{self._equation_type()} example", color="#0F172A", size="10pt")
+                self.plot_widget.setLabel("bottom", f"<i>{bottom_label}</i>", **{"font-size": "10pt", "color": "#0F172A"})
+                self.plot_widget.setLabel("left", "<i>F</i>", **{"font-size": "10pt", "color": "#0F172A"})
                 self.status.setText(" | ".join(status_parts) if status_parts else "No visible equations.")
                 if preserve_view and previous_view_range is not None:
                     self.plot_widget.setRange(xRange=previous_view_range[0], yRange=previous_view_range[1], padding=0)
@@ -2517,6 +2525,7 @@ class AdvancedEquationDialog(QDialog):
     def _redraw_matplot_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str):
         self.plot_stack.setCurrentWidget(self.matplot_canvas)
         self.matplot_figure.clear()
+        self.matplot_figure.patch.set_facecolor("#FFFFFF")
         axes = self.matplot_figure.add_subplot(111, projection="3d")
         sample_count = SURFACE_SAMPLE_COUNT
         edge_color = "#64748B" if sample_count <= 45 else "#FFFFFF"
@@ -2579,18 +2588,22 @@ class AdvancedEquationDialog(QDialog):
             self.matplot_canvas.draw_idle()
             self.status.setText("No visible equations." + (f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""))
             return
-        axes.set_xlabel(first_result.x_name, labelpad=6)
-        axes.set_ylabel(first_result.y_name, labelpad=6)
-        axes.set_zlabel("F(x)", labelpad=6)
+        title = f"{self._equation_type()} example: {first_result.x_name}, {first_result.y_name} -> F"
+        axes.set_title(title, fontsize=10, fontweight="semibold", color="#0F172A", pad=10)
+        axes.set_xlabel(f"${first_result.x_name}$", labelpad=8, fontsize=9, color="#0F172A")
+        axes.set_ylabel(f"${first_result.y_name}$", labelpad=8, fontsize=9, color="#0F172A")
+        axes.set_zlabel("$F(x,y)$", labelpad=8, fontsize=9, color="#0F172A")
         axes.set_box_aspect((1.35, 1.0, 0.62))
         axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)
         axes.grid(True)
-        axes.xaxis.pane.set_facecolor((0.96, 0.98, 1.0, 1.0))
-        axes.yaxis.pane.set_facecolor((0.96, 0.98, 1.0, 1.0))
-        axes.zaxis.pane.set_facecolor((1.0, 1.0, 1.0, 1.0))
-        axes.tick_params(axis="both", labelsize=8, colors="#334155")
-        axes.tick_params(axis="z", labelsize=8, colors="#334155")
-        self.matplot_figure.subplots_adjust(left=0.02, right=0.96, bottom=0.05, top=0.96)
+        for axis in (axes.xaxis, axes.yaxis, axes.zaxis):
+            axis.pane.set_facecolor((0.98, 0.99, 1.0, 1.0))
+            axis.pane.set_edgecolor((0.79, 0.86, 0.93, 1.0))
+            axis._axinfo["grid"]["color"] = (0.68, 0.74, 0.82, 0.72)
+            axis._axinfo["grid"]["linewidth"] = 0.65
+        axes.tick_params(axis="both", labelsize=8, colors="#334155", pad=2)
+        axes.tick_params(axis="z", labelsize=8, colors="#334155", pad=2)
+        self.matplot_figure.subplots_adjust(left=0.02, right=0.96, bottom=0.04, top=0.91)
         self.matplot_canvas.draw_idle()
         self.status.setText(" | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
