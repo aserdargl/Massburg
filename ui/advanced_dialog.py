@@ -342,10 +342,23 @@ class AdvancedEquationDialog(QDialog):
         equation_buttons = QHBoxLayout()
         equation_buttons.setContentsMargins(0, 0, 0, 0)
         equation_buttons.setSpacing(5)
+        self.btn_open_advanced = QPushButton("Open")
+        self.btn_open_advanced.setObjectName("ToolWarmButton")
+        self.btn_open_advanced.setProperty("buttonStyleId", "OpenButton")
+        self.btn_open_advanced.setFixedSize(45, 25)
+        self.btn_open_advanced.setToolTip("Open an Advanced setup file")
+        self.btn_open_advanced.clicked.connect(self._open_advanced_state)
+        self.btn_new_advanced = QPushButton("New")
+        self.btn_new_advanced.setObjectName("ToolWarmButton")
+        self.btn_new_advanced.setProperty("buttonStyleId", "NewButton")
+        self.btn_new_advanced.setFixedSize(45, 25)
+        self.btn_new_advanced.setToolTip("Start a new Advanced setup")
+        self.btn_new_advanced.clicked.connect(self._new_advanced_state)
         self.engine_group = QButtonGroup(self)
         self.engine_group.setExclusive(True)
         self.btn_matplot_engine = QPushButton("MatPlot")
         self.btn_matplot_engine.setObjectName("ToolWarmButton")
+        self.btn_matplot_engine.setProperty("buttonStyleId", "MatPlotEngineButton")
         self.btn_matplot_engine.setFixedSize(65, 25)
         self.btn_matplot_engine.setCheckable(True)
         self.btn_matplot_engine.setChecked(True)
@@ -353,6 +366,7 @@ class AdvancedEquationDialog(QDialog):
         self.btn_matplot_engine.clicked.connect(lambda _checked=False: self._schedule_redraw())
         self.btn_pyvista_engine = QPushButton("PyVista")
         self.btn_pyvista_engine.setObjectName("ToolWarmButton")
+        self.btn_pyvista_engine.setProperty("buttonStyleId", "PyVistaEngineButton")
         self.btn_pyvista_engine.setFixedSize(65, 25)
         self.btn_pyvista_engine.setCheckable(True)
         self.btn_pyvista_engine.setToolTip("Use the academic PyVistaQt 3D engine")
@@ -361,6 +375,7 @@ class AdvancedEquationDialog(QDialog):
         self.engine_group.addButton(self.btn_pyvista_engine)
         self.btn_show_point = QPushButton("Point")
         self.btn_show_point.setObjectName("ToolWarmButton")
+        self.btn_show_point.setProperty("buttonStyleId", "PointToggleButton")
         self.btn_show_point.setFixedSize(50, 25)
         self.btn_show_point.setCheckable(True)
         self.btn_show_point.setChecked(True)
@@ -376,26 +391,36 @@ class AdvancedEquationDialog(QDialog):
         self.angle_group.addButton(self.btn_angle_radian)
         self.angle_group.addButton(self.btn_angle_gradian)
         self.angle_group.buttonClicked.connect(lambda _button: self._schedule_redraw())
-        self.btn_add_equation = QPushButton("Eq+")
+        self.btn_add_equation = QPushButton("+")
         self.btn_add_equation.setObjectName("ToolWarmButton")
+        self.btn_add_equation.setProperty("buttonStyleId", "AddEquationButton")
         self.btn_add_equation.setFixedSize(25, 25)
         self.btn_add_equation.setToolTip("Add equation")
         self.btn_add_equation.clicked.connect(self._add_next_equation_row)
-        self.btn_remove_equation = QPushButton("Eq-")
+        self.btn_remove_equation = QPushButton("-")
         self.btn_remove_equation.setObjectName("ToolWarmButton")
+        self.btn_remove_equation.setProperty("buttonStyleId", "RemoveEquationButton")
         self.btn_remove_equation.setFixedSize(25, 25)
         self.btn_remove_equation.setToolTip("Delete selected equation")
         self.btn_remove_equation.clicked.connect(self._remove_selected_equation)
         self.btn_save_advanced = QPushButton("Save")
         self.btn_save_advanced.setObjectName("ToolWarmButton")
+        self.btn_save_advanced.setProperty("buttonStyleId", "SaveButton")
         self.btn_save_advanced.setFixedSize(45, 25)
         self.btn_save_advanced.setToolTip("Save this Advanced setup separately")
         self.btn_save_advanced.clicked.connect(self._save_advanced_state)
         self.btn_save_advanced_as = QPushButton("Save As")
         self.btn_save_advanced_as.setObjectName("ToolWarmButton")
+        self.btn_save_advanced_as.setProperty("buttonStyleId", "SaveAsButton")
         self.btn_save_advanced_as.setFixedSize(65, 25)
         self.btn_save_advanced_as.setToolTip("Save this Advanced setup to a chosen file")
         self.btn_save_advanced_as.clicked.connect(self._save_advanced_state_as)
+        equation_buttons.addWidget(self.btn_open_advanced)
+        equation_buttons.addWidget(self.btn_new_advanced)
+        equation_buttons.addWidget(self.btn_save_advanced)
+        equation_buttons.addWidget(self.btn_save_advanced_as)
+        equation_buttons.addWidget(self.btn_add_equation)
+        equation_buttons.addWidget(self.btn_remove_equation)
         equation_buttons.addWidget(self.btn_matplot_engine)
         equation_buttons.addWidget(self.btn_pyvista_engine)
         equation_buttons.addWidget(self.btn_show_point)
@@ -403,10 +428,6 @@ class AdvancedEquationDialog(QDialog):
         equation_buttons.addWidget(self.btn_angle_radian)
         equation_buttons.addWidget(self.btn_angle_gradian)
         equation_buttons.addStretch(1)
-        equation_buttons.addWidget(self.btn_save_advanced)
-        equation_buttons.addWidget(self.btn_save_advanced_as)
-        equation_buttons.addWidget(self.btn_add_equation)
-        equation_buttons.addWidget(self.btn_remove_equation)
         equation_row.addLayout(equation_buttons)
 
         top_layout.addLayout(equation_row, 6)
@@ -439,14 +460,17 @@ class AdvancedEquationDialog(QDialog):
         controls.setSpacing(5)
         self.btn_detect = QPushButton("Detect")
         self.btn_detect.setObjectName("ToolWarmButton")
+        self.btn_detect.setProperty("buttonStyleId", "DetectVariablesButton")
         self.btn_detect.setFixedSize(70, 25)
         self.btn_detect.clicked.connect(self._detect_variables)
         self.btn_add = QPushButton("Add")
         self.btn_add.setObjectName("ToolWarmButton")
+        self.btn_add.setProperty("buttonStyleId", "AddVariableButton")
         self.btn_add.setFixedSize(55, 25)
         self.btn_add.clicked.connect(lambda: self._add_variable_row(self._next_variable_name(), -10.0, 10.0, 0.0))
         self.btn_remove = QPushButton("Delete")
         self.btn_remove.setObjectName("ToolWarmButton")
+        self.btn_remove.setProperty("buttonStyleId", "RemoveVariableButton")
         self.btn_remove.setFixedSize(60, 25)
         self.btn_remove.clicked.connect(self._remove_last_variable)
         controls.addWidget(self.btn_detect)
@@ -568,6 +592,9 @@ class AdvancedEquationDialog(QDialog):
             self.status.setText(f"Button settings save failed: {exc}")
 
     def _button_style_segment(self, widget: QWidget) -> str:
+        stable_id = widget.property("buttonStyleId")
+        if stable_id:
+            return str(stable_id)
         name = str(widget.objectName() or widget.metaObject().className())
         parent = widget.parentWidget()
         if parent is None:
@@ -763,6 +790,8 @@ class AdvancedEquationDialog(QDialog):
     def _make_graph_toolbar_button(self, text: str, width: int, tooltip: str, *, checkable: bool = False) -> QPushButton:
         button = QPushButton(text)
         button.setObjectName("GeometryPreviewObjectButton")
+        style_id = "".join(ch for ch in str(text or tooltip or "GraphButton") if ch.isalnum())
+        button.setProperty("buttonStyleId", f"GraphButton_{style_id or 'Control'}")
         button.setFixedSize(width, 25)
         button.setCheckable(checkable)
         button.setAutoDefault(False)
@@ -1402,6 +1431,44 @@ class AdvancedEquationDialog(QDialog):
         if not self._write_advanced_state_to_path(path):
             return
         self.status.setText(f"Advanced saved as: {path.name}")
+
+    def _open_advanced_state(self):
+        selected, _filter = QFileDialog.getOpenFileName(
+            self,
+            "Open Advanced Setup",
+            str(self._advanced_state_path()),
+            "Advanced setup (*.json);;All files (*)",
+        )
+        if not selected:
+            return
+        path = Path(selected)
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            self.status.setText(f"Advanced open failed: {exc}")
+            return
+        if not isinstance(payload, dict):
+            self.status.setText("Advanced open failed: invalid setup file.")
+            return
+        self._apply_advanced_state_payload(payload)
+        self._schedule_redraw()
+        self.status.setText(f"Advanced opened: {path.name}")
+
+    def _new_advanced_state(self):
+        self._apply_advanced_state_payload(
+            {
+                "version": ADVANCED_STATE_VERSION,
+                "equations": [{"label": "F(x)", "expression": "sin(x)"}],
+                "variables": [{"name": "x", "minimum": -10.0, "maximum": 10.0, "current": 0.0, "precision": 0}],
+                "angle_unit": "radian",
+                "plot_mode": "2D",
+                "plot_engine": "matplot",
+                "show_point": True,
+                "camera": {"elev": 26.0, "azim": -55.0},
+            }
+        )
+        self._schedule_redraw()
+        self.status.setText("New Advanced setup.")
 
     def _load_saved_advanced_state(self):
         path = self._advanced_state_path()

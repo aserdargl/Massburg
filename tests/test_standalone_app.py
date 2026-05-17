@@ -125,6 +125,35 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("QFileDialog.getSaveFileName", source)
         self.assertIn('path = path.with_suffix(".json")', source)
 
+    def test_open_new_and_equation_buttons_are_left_of_matplot(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn('QPushButton("Open")', source)
+        self.assertIn('QPushButton("New")', source)
+        self.assertIn('QPushButton("+")', source)
+        self.assertIn('QPushButton("-")', source)
+        self.assertIn('setProperty("buttonStyleId", "OpenButton")', source)
+        self.assertIn('setProperty("buttonStyleId", "AddEquationButton")', source)
+        self.assertIn('setProperty("buttonStyleId", "MatPlotEngineButton")', source)
+        self.assertIn("def _open_advanced_state(self):", source)
+        self.assertIn("QFileDialog.getOpenFileName", source)
+        self.assertIn("def _new_advanced_state(self):", source)
+        self.assertIn('"plot_engine": "matplot"', source)
+
+        button_block = source[source.index("equation_buttons.addWidget(self.btn_open_advanced)"):source.index("equation_row.addLayout(equation_buttons)")]
+        expected_order = [
+            "btn_open_advanced",
+            "btn_new_advanced",
+            "btn_save_advanced",
+            "btn_save_advanced_as",
+            "btn_add_equation",
+            "btn_remove_equation",
+            "btn_matplot_engine",
+            "btn_pyvista_engine",
+        ]
+        positions = [button_block.index(name) for name in expected_order]
+        self.assertEqual(positions, sorted(positions))
+
     def test_equation_colors_store_alpha_and_apply_to_all(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
 
@@ -153,6 +182,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('"effect_3d_enabled": bool(self.effect_3d.isChecked())', source)
         self.assertIn("QGraphicsDropShadowEffect", source)
         self.assertNotIn("button.text()]", source)
+        self.assertIn('stable_id = widget.property("buttonStyleId")', source)
         self.assertIn("massburg_button_settings.json", gitignore)
 
 
