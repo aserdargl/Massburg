@@ -1124,24 +1124,23 @@ class AdvancedEquationDialog(QDialog):
     def _build_graph_view_cluster(self):
         self.graph_view_cluster = QWidget()
         self.graph_view_cluster.setObjectName("AdvancedGraphViewCluster")
-        self.graph_view_cluster.setFixedSize(35, 205)
-        cluster_layout = QVBoxLayout(self.graph_view_cluster)
+        self.graph_view_cluster.setFixedSize(61, 115)
+        cluster_layout = QGridLayout(self.graph_view_cluster)
         cluster_layout.setContentsMargins(0, 0, 0, 0)
-        cluster_layout.setSpacing(5)
-        for label, view_key, tooltip in (
-            ("F", "front", "Front view"),
-            ("BK", "back", "Back view"),
-            ("T", "top", "Top view"),
-            ("B", "bottom", "Bottom view"),
-            ("R", "right", "Right side view"),
-            ("L", "left", "Left side view"),
-        ):
-            button = self._make_graph_toolbar_button(label, 25, tooltip)
-            button.clicked.connect(lambda _checked=False, key=view_key: self._set_graph_camera_view(key))
-            cluster_layout.addWidget(button, 0, Qt.AlignmentFlag.AlignCenter)
-        self.btn_iso_view = self._make_graph_toolbar_button("ISO", 32, "Isometric view")
+        cluster_layout.setHorizontalSpacing(5)
+        cluster_layout.setVerticalSpacing(5)
+        for row, pair in enumerate((
+            (("F", "front", "Front view"), ("B", "back", "Back view")),
+            (("T", "top", "Top view"), ("B", "bottom", "Bottom view")),
+            (("R", "right", "Right side view"), ("L", "left", "Left side view")),
+        )):
+            for column, (label, view_key, tooltip) in enumerate(pair):
+                button = self._make_graph_toolbar_button(label, 28, tooltip)
+                button.clicked.connect(lambda _checked=False, key=view_key: self._set_graph_camera_view(key))
+                cluster_layout.addWidget(button, row, column, Qt.AlignmentFlag.AlignCenter)
+        self.btn_iso_view = self._make_graph_toolbar_button("ISO", 61, "Isometric view")
         self.btn_iso_view.clicked.connect(lambda _checked=False: self._set_graph_camera_view("iso"))
-        cluster_layout.addWidget(self.btn_iso_view, 0, Qt.AlignmentFlag.AlignCenter)
+        cluster_layout.addWidget(self.btn_iso_view, 3, 0, 1, 2, Qt.AlignmentFlag.AlignCenter)
 
     def _make_graph_toolbar_button(self, text: str, width: int, tooltip: str, *, checkable: bool = False) -> QPushButton:
         button = QPushButton(text)

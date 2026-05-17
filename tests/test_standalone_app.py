@@ -425,14 +425,15 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("plot_camera_buttons.addWidget(self.graph_view_cluster)", source)
         self.assertIn("plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)", source)
         graph_view_block = source[source.index("def _build_graph_view_cluster"):source.index("def _make_graph_toolbar_button")]
-        for label in ('"F"', '"BK"', '"T"', '"B"', '"R"', '"L"', '"ISO"'):
+        self.assertIn("cluster_layout = QGridLayout(self.graph_view_cluster)", graph_view_block)
+        self.assertIn("self.graph_view_cluster.setFixedSize(61, 115)", graph_view_block)
+        for label in ('"F"', '"B"', '"T"', '"R"', '"L"', '"ISO"'):
             self.assertIn(label, graph_view_block)
-        self.assertIn('("F", "front", "Front view")', graph_view_block)
-        self.assertIn('("BK", "back", "Back view")', graph_view_block)
-        self.assertIn('("T", "top", "Top view")', graph_view_block)
-        self.assertIn('("B", "bottom", "Bottom view")', graph_view_block)
-        self.assertIn('("R", "right", "Right side view")', graph_view_block)
-        self.assertIn('("L", "left", "Left side view")', graph_view_block)
+        self.assertIn('(("F", "front", "Front view"), ("B", "back", "Back view"))', graph_view_block)
+        self.assertIn('(("T", "top", "Top view"), ("B", "bottom", "Bottom view"))', graph_view_block)
+        self.assertIn('(("R", "right", "Right side view"), ("L", "left", "Left side view"))', graph_view_block)
+        self.assertIn("cluster_layout.addWidget(button, row, column, Qt.AlignmentFlag.AlignCenter)", graph_view_block)
+        self.assertIn("cluster_layout.addWidget(self.btn_iso_view, 3, 0, 1, 2, Qt.AlignmentFlag.AlignCenter)", graph_view_block)
         self.assertIn('if self._equation_type() != "Implicit":\n            self.btn_mode_3d.setChecked(True)', source)
         self.assertIn("def _apply_current_graph_camera_view(self):", source)
         self.assertIn("axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)", source)
