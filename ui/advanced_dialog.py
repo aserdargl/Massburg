@@ -2185,6 +2185,8 @@ class AdvancedEquationDialog(QDialog):
                 continue
             grid = self._pyvista_implicit_grid(result, values)
             for iso_value in iso_values:
+                if not bool(self._equation_range_mask(row, np.array([iso_value]))[0]):
+                    continue
                 if iso_value < float(np.nanmin(finite_values)) or iso_value > float(np.nanmax(finite_values)):
                     continue
                 mesh = grid.contour(isosurfaces=[float(iso_value)], scalars="F")

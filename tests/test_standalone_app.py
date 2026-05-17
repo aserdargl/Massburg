@@ -163,6 +163,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("for row, label, expression in visible_equations:", source)
         self.assertIn("color=self._equation_rgb_color(row)", source)
         self.assertNotIn("def _implicit_expression_hidden_by_equation_table(self) -> bool:", source)
+        self.assertIn("if not bool(self._equation_range_mask(row, np.array([iso_value]))[0]):", source)
         self.assertIn("grid.contour(isosurfaces=[float(iso_value)], scalars=\"F\")", source)
         self.assertIn("show_edges=True", source)
         self.assertIn('edge_color="#1E293B"', source)
