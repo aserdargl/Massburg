@@ -560,7 +560,13 @@ class AdvancedEquationDialog(QDialog):
         self.equation_table.itemClicked.connect(self._on_equation_item_clicked)
         self.equation_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.equation_table.customContextMenuRequested.connect(self._show_equation_context_menu)
-        equation_row.addWidget(self.equation_table)
+        self._build_graph_view_cluster()
+        equation_table_row = QHBoxLayout()
+        equation_table_row.setContentsMargins(0, 0, 0, 0)
+        equation_table_row.setSpacing(5)
+        equation_table_row.addWidget(self.equation_table, 1)
+        equation_table_row.addWidget(self.graph_view_cluster, 0, Qt.AlignmentFlag.AlignTop)
+        equation_row.addLayout(equation_table_row)
         self.implicit_controls = self._build_implicit_controls()
         self.implicit_generate_cluster = self._build_implicit_generate_cluster()
 
@@ -650,8 +656,6 @@ class AdvancedEquationDialog(QDialog):
         variable_layout.addLayout(controls)
         variable_layout.addWidget(self.implicit_controls)
 
-        self._build_graph_view_cluster()
-
         examples_panel = QFrame()
         examples_panel.setObjectName("AdvancedExamplesPanel")
         examples_layout = QVBoxLayout(examples_panel)
@@ -732,14 +736,6 @@ class AdvancedEquationDialog(QDialog):
         self.plot_stack.addWidget(self.pyvista_widget)
         plot_area_layout.addWidget(self.plot_stack, 0, 0)
 
-        self.plot_camera_toolbar = QFrame()
-        self.plot_camera_toolbar.setObjectName("AdvancedPlotCameraToolbar")
-        self.plot_camera_toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        plot_camera_buttons = QVBoxLayout(self.plot_camera_toolbar)
-        plot_camera_buttons.setContentsMargins(5, 4, 5, 4)
-        plot_camera_buttons.setSpacing(5)
-        plot_camera_buttons.addWidget(self.graph_view_cluster)
-        plot_area_layout.addWidget(self.plot_camera_toolbar, 0, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
         plot_layout.addWidget(plot_area, 1)
         plot_layout.addLayout(equation_row, 0)
 
@@ -1452,24 +1448,20 @@ class AdvancedEquationDialog(QDialog):
                 color: #166534;
             }
             QWidget#AdvancedGraphViewCluster {
-                background: transparent;
-                border: none;
-            }
-            QWidget#AdvancedPlotCameraToolbar {
                 background: rgba(255, 255, 255, 96);
                 border: 1px solid #D7E3EE;
                 border-radius: 5px;
             }
-            QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton {
+            QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton {
                 background: rgba(255, 255, 255, 72);
             }
-            QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton:hover {
+            QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton:hover {
                 background: rgba(234, 244, 255, 145);
             }
-            QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton:pressed {
+            QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton:pressed {
                 background: rgba(216, 228, 242, 165);
             }
-            QWidget#AdvancedPlotCameraToolbar QPushButton#GeometryPreviewObjectButton:checked {
+            QWidget#AdvancedGraphViewCluster QPushButton#GeometryPreviewObjectButton:checked {
                 background: rgba(220, 252, 231, 155);
             }
             QTableWidget#AdvancedVariableTable {
