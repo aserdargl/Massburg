@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class StandaloneAppTest(unittest.TestCase):
+    def test_main_uses_massburg_identity(self):
+        source = (ROOT / "main.py").read_text(encoding="utf-8")
+
+        self.assertIn('APP_NAME = "Maßburg"', source)
+        self.assertIn('WINDOWS_APP_ID = "Massburg.Plotter"', source)
+        self.assertIn("AdvancedEquationDialog(None)", source)
+
+    def test_no_dataprep_runtime_imports_remain(self):
+        combined = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in (
+                ROOT / "main.py",
+                ROOT / "ui" / "advanced_dialog.py",
+                ROOT / "advanced_math_service.py",
+                ROOT / "formula_evaluator.py",
+            )
+        )
+
+        for forbidden in (
+            "from backend_main",
+            "from constants",
+            "from data_manager",
+            "QSettings(\"DataPrep\"",
+        ):
+            self.assertNotIn(forbidden, combined)
+
+    def test_advanced_plotter_core_files_exist(self):
+        for relative in (
+            "ui/advanced_dialog.py",
+            "advanced_math_service.py",
+            "formula_evaluator.py",
+            "app_utils.py",
+            "widgets.py",
+            "assets/spin-up-blue.svg",
+            "assets/spin-down-blue.svg",
+            "assets/massburg_icon.ico",
+        ):
+            self.assertTrue((ROOT / relative).exists(), relative)
+
+    def test_stepper_style_uses_encoded_file_urls_for_arrows(self):
+        from widgets import plotter_stepper_style_sheet
+
+        style = plotter_stepper_style_sheet("QSpinBox, QDoubleSpinBox")
+
+        self.assertIn("image: url(file:///", style)
+        self.assertIn("spin-up-blue.svg", style)
+        self.assertIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
+        self.assertNotIn("url(D:\\", style)
+
+    def test_equation_bound_columns_stay_tight(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn("horizontalHeader().setMinimumSectionSize(12)", source)
+        self.assertIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 14)", source)
+        self.assertIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 14)", source)
+        self.assertNotIn("setColumnWidth(EQ_COL_MIN_INCLUSIVE, 22)", source)
+        self.assertNotIn("setColumnWidth(EQ_COL_MAX_INCLUSIVE, 22)", source)
+
+    def test_graph_resolution_replaces_preview_detail_path(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn("GRAPH_RESOLUTION_DEFAULT = 70", source)
+        self.assertIn("graph_resolution_spin", source)
+        self.assertIn("\"graph_resolution\": self._graph_resolution_samples()", source)
+        self.assertIn("samples=self._graph_resolution_samples()", source)
+        self.assertIn("samples=self._plot_sample_count()", source)
+        for forbidden in ("btn_surface_preview", "btn_surface_detail", "surface_draw_group", "surface_mode"):
+            self.assertNotIn(forbidden, source)
+
+    def test_buttons_have_raised_3d_style(self):
+        source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")
+
+        self.assertIn("QPushButton#GeometryPreviewObjectButton", source)
+        self.assertIn("QPushButton#ToolWarmButton", source)
+        self.assertIn("border-bottom: 2px solid #71889C", source)
+        self.assertIn("QPushButton#GeometryPreviewObjectButton:pressed", source)
+        self.assertIn("QPushButton#ToolWarmButton:pressed", source)
+        self.assertIn("qlineargradient", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
