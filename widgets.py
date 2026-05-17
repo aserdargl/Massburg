@@ -8,7 +8,7 @@ def _selector_each(selector: str, suffix: str = "") -> str:
     return ", ".join(f"{part.strip()}{suffix}" for part in selector.split(",") if part.strip())
 
 
-def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox", background: str = "#FFFFFF") -> str:
+def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox") -> str:
     hover_selector = _selector_each(selector, ":hover")
     focus_selector = _selector_each(selector, ":focus")
     up_button_selector = _selector_each(selector, "::up-button")
@@ -18,21 +18,24 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox", back
     line_edit_selector = _selector_each(selector, " QLineEdit")
     return f"""
         {selector} {{
-            background: {background};
-            border: none;
+            background: #E5E7EB;
+            border: 1px solid #9CA3AF;
             border-radius: 5px;
             color: #111827;
             font-size: 10pt;
             padding: 0;
             margin: 0;
+            selection-background-color: #BFDBFE;
             min-height: 23px;
             max-height: 23px;
         }}
         {hover_selector} {{
-            background: {background};
+            background: #ECEFF1;
+            border-color: #6B7280;
         }}
         {focus_selector} {{
-            background: {background};
+            background: #F8FAFC;
+            border-color: #2563EB;
         }}
         {up_button_selector} {{
             subcontrol-origin: border;
@@ -74,7 +77,7 @@ def plotter_stepper_style_sheet(selector: str = "QSpinBox, QDoubleSpinBox", back
             padding: 0;
             margin: 0;
             border: none;
-            background: {background};
+            background: #FFFFFF;
         }}
     """
 

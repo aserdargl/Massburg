@@ -51,7 +51,9 @@ class StandaloneAppTest(unittest.TestCase):
         style = plotter_stepper_style_sheet("QSpinBox, QDoubleSpinBox")
 
         self.assertIn("background: #FFFFFF", style)
-        self.assertIn("border: none", style)
+        self.assertIn("background: #E5E7EB", style)
+        self.assertIn("border: 1px solid #9CA3AF", style)
+        self.assertIn("border-color: #2563EB", style)
         self.assertIn("QSpinBox::up-arrow, QDoubleSpinBox::up-arrow", style)
         self.assertIn("image: none", style)
         self.assertIn("border-bottom: 5px solid #2563EB", style)
@@ -78,10 +80,11 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("QTableWidget#AdvancedEquationTable::item:selected", source)
         self.assertIn("row_background = QColor(accent)", source)
         self.assertIn("item.setBackground(QBrush(row_background))", source)
-        self.assertIn("background=row_background_css", source)
         self.assertIn("color_item.setBackground(QBrush(accent))", source)
         self.assertIn("item.setText(\"on\" if visible else \"-\")", source)
         self.assertNotIn('base = QColor("#FFFFFF" if row % 2 == 0 else "#F8FAFC")', source)
+        self.assertNotIn("row_background_css", source)
+        self.assertNotIn("_qcolor_to_rgba_css", source)
 
     def test_matplot_pyvista_engine_buttons_replace_resolution_path(self):
         source = (ROOT / "ui" / "advanced_dialog.py").read_text(encoding="utf-8")

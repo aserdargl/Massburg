@@ -1262,22 +1262,12 @@ class AdvancedEquationDialog(QDialog):
         accent_opaque.setAlpha(255)
         row_background = QColor(accent)
         row_background.setAlpha(max(0, min(255, accent.alpha())))
-        row_background_css = self._qcolor_to_rgba_css(row_background)
         for column in range(self.equation_table.columnCount()):
             item = self.equation_table.item(row, column)
             if item is None:
                 continue
             item.setBackground(QBrush(row_background))
             item.setForeground(QBrush(QColor("#111827")))
-        precision = self._equation_precision_at(row)
-        if precision is not None:
-            precision.setStyleSheet(self._advanced_stepper_style_sheet("QSpinBox#AdvancedEquationPrecision", background=row_background_css))
-            precision.lineEdit().setStyleSheet(f"QLineEdit {{ padding: 0; margin: 0; border: none; background: {row_background_css}; }}")
-        for column in (EQ_COL_MIN, EQ_COL_MAX):
-            spin = self._equation_range_spin_at(row, column)
-            if spin is not None:
-                spin.setStyleSheet(self._advanced_stepper_style_sheet("QDoubleSpinBox#AdvancedEquationRangeSpin", background=row_background_css))
-                spin.lineEdit().setStyleSheet(f"QLineEdit {{ padding: 0; margin: 0; border: none; background: {row_background_css}; }}")
         color_item = self.equation_table.item(row, EQ_COL_COLOR)
         if color_item is not None:
             color_item.setBackground(QBrush(accent))
@@ -1379,10 +1369,6 @@ class AdvancedEquationDialog(QDialog):
     def _equation_matplotlib_rgba(self, row: int) -> tuple[float, float, float, float]:
         color = self._equation_plot_qcolor(row)
         return (color.redF(), color.greenF(), color.blueF(), color.alphaF())
-
-    @staticmethod
-    def _qcolor_to_rgba_css(color: QColor) -> str:
-        return f"rgba({color.red()}, {color.green()}, {color.blue()}, {color.alpha()})"
 
     def _equation_precision_at(self, row: int) -> NoWheelSpinBox | None:
         widget = self.equation_table.cellWidget(row, EQ_COL_PRECISION)
@@ -1673,8 +1659,8 @@ class AdvancedEquationDialog(QDialog):
         return spin
 
     @staticmethod
-    def _advanced_stepper_style_sheet(selector: str, background: str = "#FFFFFF") -> str:
-        return plotter_stepper_style_sheet(selector, background=background)
+    def _advanced_stepper_style_sheet(selector: str) -> str:
+        return plotter_stepper_style_sheet(selector)
 
     def _variable_name_at(self, row: int) -> str:
         item = self.variable_table.item(row, 0)
