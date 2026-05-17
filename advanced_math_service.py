@@ -321,8 +321,16 @@ def evaluate_advanced_implicit(
     y_values = np.linspace(y_variable.minimum, y_variable.maximum, count)
     z_values = np.linspace(z_variable.minimum, z_variable.maximum, count)
     x_grid, y_grid, z_grid = np.meshgrid(x_values, y_values, z_values, indexing="ij")
+    implicit_alias_names = expression_variable_names(expression)
     context = {variable.name: variable.current for variable in variables}
     context.update({"x": x_grid, "y": y_grid, "z": z_grid})
+    for name in implicit_alias_names:
+        if re.match(r"^x\d+$", name):
+            context[name] = x_grid
+        elif re.match(r"^y\d+$", name):
+            context[name] = y_grid
+        elif re.match(r"^z\d+$", name):
+            context[name] = z_grid
     context.update(_angle_context(angle_unit))
     values = np.asarray(safe_eval_math_expression(expression, context), dtype=float)
     if values.ndim == 0:
@@ -333,6 +341,13 @@ def evaluate_advanced_implicit(
         raise ValueError("Implicit expression result is not finite in this range.")
     point_context = {variable.name: variable.current for variable in variables}
     point_context.update({"x": x_variable.current, "y": y_variable.current, "z": z_variable.current})
+    for name in implicit_alias_names:
+        if re.match(r"^x\d+$", name):
+            point_context[name] = x_variable.current
+        elif re.match(r"^y\d+$", name):
+            point_context[name] = y_variable.current
+        elif re.match(r"^z\d+$", name):
+            point_context[name] = z_variable.current
     point_context.update(_angle_context(angle_unit))
     point_value = float(np.asarray(safe_eval_math_expression(expression, point_context), dtype=float).reshape(-1)[0])
     if not math.isfinite(point_value):

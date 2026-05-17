@@ -66,6 +66,22 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn('"label": "Gyroid(x,y,z)"', defaults)
         self.assertIn('"expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)"', defaults)
 
+    def test_implicit_coordinate_suffixes_behave_like_axes(self):
+        import numpy as np
+
+        from advanced_math_service import AdvancedVariable, evaluate_advanced_implicit
+
+        variables = [
+            AdvancedVariable("x", -1.0, 1.0, 0.0),
+            AdvancedVariable("y", -1.0, 1.0, 0.0),
+            AdvancedVariable("z", -1.0, 1.0, 0.0),
+        ]
+
+        result = evaluate_advanced_implicit("x2 + y2 + z2", variables, samples=12)
+
+        self.assertEqual(result.values.shape, (12, 12, 12))
+        self.assertGreater(float(np.nanmax(result.values) - np.nanmin(result.values)), 0.0)
+
     def test_stepper_style_draws_visible_arrows_without_svg_assets(self):
         from widgets import plotter_stepper_style_sheet
 
@@ -247,8 +263,11 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('IMPLICIT_RESOLUTION_PRESETS = {"Low": 32, "Med": 48, "High": 64}', source)
         self.assertNotIn('self.btn_mode_implicit = self._make_graph_toolbar_button("Implicit"', source)
         self.assertIn('if self._equation_type() == "Implicit":', source)
-        self.assertIn("self.implicit_expression_edit = QLineEdit", source)
         self.assertIn("sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", source)
+        self.assertNotIn("self.implicit_expression_edit", source)
+        self.assertNotIn("def _build_implicit_controls", source)
+        self.assertNotIn("def _implicit_expression", source)
+        self.assertNotIn('"expression": self._implicit_expression()', source)
         self.assertIn("self.implicit_iso_spin", source)
         self.assertIn("self.implicit_thickness_spin", source)
         self.assertIn("button.setProperty(\"implicitResolution\", samples)", source)
@@ -275,6 +294,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("domain = self._equation_domain(row)", implicit_block)
         self.assertIn("implicit_variables = self._implicit_variables_for_domain(variables, domain)", implicit_block)
         self.assertIn("implicit_variables,", implicit_block)
+        self.assertIn("skipped_parts = []", implicit_block)
+        self.assertIn("except Exception as exc:", implicit_block)
         self.assertNotIn("_equation_range_mask(row, np.array([iso_value]))", implicit_block)
         self.assertNotIn("_equation_range_text(row)", implicit_block)
         self.assertIn("self._sync_equation_range_columns(implicit)", source)
@@ -311,11 +332,15 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('if self._plot_mode() == "Implicit":\n                for _row, _label, expression in self._visible_equation_rows():', source)
         self.assertIn("else:\n                aliases = self._equation_aliases(self._equation_entries())", source)
         self.assertIn('"implicit": {', source)
-        self.assertIn("QLineEdit#AdvancedImplicitExpression", source)
+        default_implicit_settings = source[source.index('"implicit": {"iso": 0.0'):source.index('"Parametric Curve": {')]
+        self.assertNotIn('"expression"', default_implicit_settings)
+        self.assertNotIn("QLineEdit#AdvancedImplicitExpression", source)
 
         self.assertIn("class AdvancedImplicitResult", service)
         self.assertIn("def evaluate_advanced_implicit(", service)
         self.assertIn('context.update({"x": x_grid, "y": y_grid, "z": z_grid})', service)
+        self.assertIn("implicit_alias_names = expression_variable_names(expression)", service)
+        self.assertIn('re.match(r"^x\\d+$", name)', service)
         self.assertIn('return AdvancedVariable(name=name, minimum=-10.0, maximum=10.0, current=0.0)', service)
 
     def test_buttons_use_dataprep_advanced_style(self):

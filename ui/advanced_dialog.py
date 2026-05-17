@@ -116,7 +116,7 @@ ADVANCED_EXAMPLE_DEFAULTS = {
             {"name": "z", "minimum": -6.28, "maximum": 6.28, "current": 0.0, "precision": 0},
         ],
         "plot_mode": "Implicit",
-        "implicit": {"expression": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)", "iso": 0.0, "thickness": 0.0, "resolution": IMPLICIT_RESOLUTION_PRESETS["Med"]},
+        "implicit": {"iso": 0.0, "thickness": 0.0, "resolution": IMPLICIT_RESOLUTION_PRESETS["Med"]},
     },
     "Parametric Curve": {
         "equations": [
@@ -636,7 +636,6 @@ class AdvancedEquationDialog(QDialog):
         equation_table_row.addWidget(self.equation_table, 1)
         equation_table_row.addWidget(self.graph_view_cluster, 0, Qt.AlignmentFlag.AlignTop)
         equation_row.addLayout(equation_table_row)
-        self.implicit_controls = self._build_implicit_controls()
         self.implicit_generate_cluster = self._build_implicit_generate_cluster()
 
         equation_buttons = QHBoxLayout()
@@ -720,7 +719,6 @@ class AdvancedEquationDialog(QDialog):
         controls.addStretch(1)
         controls.addWidget(self.btn_examples_library)
         variable_layout.addLayout(controls)
-        variable_layout.addWidget(self.implicit_controls)
 
         examples_panel = QFrame()
         examples_panel.setObjectName("AdvancedExamplesPanel")
@@ -1147,24 +1145,6 @@ class AdvancedEquationDialog(QDialog):
             return "gradian"
         return "radian"
 
-    def _build_implicit_controls(self) -> QWidget:
-        panel = QWidget()
-        panel.setObjectName("AdvancedImplicitControls")
-        layout = QHBoxLayout(panel)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(5)
-
-        expression_label = QLabel("F(x,y,z)")
-        expression_label.setObjectName("AdvancedLabel")
-        self.implicit_expression_edit = QLineEdit("sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)")
-        self.implicit_expression_edit.setObjectName("AdvancedImplicitExpression")
-        self.implicit_expression_edit.setToolTip("Implicit equation. TPMS example: sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)")
-        self.implicit_expression_edit.textChanged.connect(lambda _text: self._schedule_redraw())
-        layout.addWidget(expression_label)
-        layout.addWidget(self.implicit_expression_edit, 1)
-        panel.setVisible(False)
-        return panel
-
     def _build_implicit_generate_cluster(self) -> QFrame:
         cluster = QFrame()
         cluster.setObjectName("AdvancedImplicitGenerateCluster")
@@ -1283,8 +1263,6 @@ class AdvancedEquationDialog(QDialog):
         mode = self._plot_mode()
         enabled = mode in {"3D", "Implicit"}
         implicit = mode == "Implicit"
-        if hasattr(self, "implicit_controls"):
-            self.implicit_controls.setVisible(implicit)
         if hasattr(self, "implicit_generate_cluster"):
             self.implicit_generate_cluster.setVisible(implicit)
         self._sync_equation_range_columns(implicit)
@@ -1605,18 +1583,6 @@ class AdvancedEquationDialog(QDialog):
                 color: #334155;
                 font-size: 10pt;
                 padding: 4px 6px;
-            }
-            QWidget#AdvancedImplicitControls {
-                background: transparent;
-                border: none;
-            }
-            QLineEdit#AdvancedImplicitExpression {
-                border: 1px solid #D7E3EE;
-                border-radius: 5px;
-                background: #FFFFFF;
-                color: #111827;
-                min-height: 23px;
-                padding: 0 6px;
             }
             QSlider::groove:horizontal {
                 height: 5px;
@@ -2094,7 +2060,6 @@ class AdvancedEquationDialog(QDialog):
             "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
             "show_point": self._show_graph_point(),
             "implicit": {
-                "expression": self._implicit_expression(),
                 "iso": float(self.implicit_iso_spin.value()),
                 "thickness": float(self.implicit_thickness_spin.value()),
                 "resolution": self._implicit_resolution(),
@@ -2235,7 +2200,6 @@ class AdvancedEquationDialog(QDialog):
         name = str(equation_type or "Explicit")
         example = dict(ADVANCED_EXAMPLE_DEFAULTS.get(name) or ADVANCED_EXAMPLE_DEFAULTS["Explicit"])
         implicit = dict(example.get("implicit") or {})
-        implicit.setdefault("expression", "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)")
         implicit.setdefault("iso", 0.0)
         implicit.setdefault("thickness", 0.0)
         implicit.setdefault("resolution", IMPLICIT_RESOLUTION_PRESETS["Med"])
@@ -2327,7 +2291,6 @@ class AdvancedEquationDialog(QDialog):
         self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
         self.btn_show_point.setChecked(bool(payload.get("show_point", True)))
         implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}
-        self.implicit_expression_edit.setText(str(implicit.get("expression") or "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)"))
         try:
             self.implicit_iso_spin.setValue(float(implicit.get("iso", 0.0)))
             self.implicit_thickness_spin.setValue(max(0.0, float(implicit.get("thickness", 0.0))))
@@ -2736,9 +2699,6 @@ class AdvancedEquationDialog(QDialog):
                 return int(button.property("implicitResolution") or IMPLICIT_RESOLUTION_PRESETS["Med"])
         return IMPLICIT_RESOLUTION_PRESETS["Med"]
 
-    def _implicit_expression(self) -> str:
-        return str(self.implicit_expression_edit.text() if hasattr(self, "implicit_expression_edit") else "").strip() or "0"
-
     def _redraw_pyvista_implicit(self, variables: list[AdvancedVariable], *, preserve_view: bool = False):
         self.plot_stack.setCurrentWidget(self.pyvista_widget)
         if pv is None or self.pyvista_plotter is None:
@@ -2759,45 +2719,50 @@ class AdvancedEquationDialog(QDialog):
         meshes_added = 0
         first_result = None
         status_parts = []
+        skipped_parts = []
         for row, label, expression in visible_equations:
-            domain = self._equation_domain(row)
-            implicit_variables = self._implicit_variables_for_domain(variables, domain)
-            result = evaluate_advanced_implicit(
-                expression,
-                implicit_variables,
-                samples=self._implicit_resolution(),
-                angle_unit=self._angle_unit(),
-            )
-            if first_result is None:
-                first_result = result
-            values = np.where(np.isfinite(result.values), result.values, np.nan)
-            values = self._apply_implicit_domain(values, result, domain)
-            finite_values = values[np.isfinite(values)]
-            if finite_values.size <= 0:
-                continue
-            grid = self._pyvista_implicit_grid(result, values)
-            for iso_value in iso_values:
-                if iso_value < float(np.nanmin(finite_values)) or iso_value > float(np.nanmax(finite_values)):
-                    continue
-                mesh = grid.contour(isosurfaces=[float(iso_value)], scalars="F")
-                if getattr(mesh, "n_points", 0) <= 0:
-                    continue
-                plotter.add_mesh(
-                    mesh,
-                    color=self._equation_rgb_color(row),
-                    opacity=1.0,
-                    smooth_shading=True,
-                    show_edges=True,
-                    edge_color="#1E293B",
-                    line_width=0.7,
-                    ambient=0.28,
-                    diffuse=0.78,
-                    specular=0.18,
+            try:
+                domain = self._equation_domain(row)
+                implicit_variables = self._implicit_variables_for_domain(variables, domain)
+                result = evaluate_advanced_implicit(
+                    expression,
+                    implicit_variables,
+                    samples=self._implicit_resolution(),
+                    angle_unit=self._angle_unit(),
                 )
-                meshes_added += 1
-            status_parts.append(f"{label}: F={result.point_value:.4g}")
+                if first_result is None:
+                    first_result = result
+                values = np.where(np.isfinite(result.values), result.values, np.nan)
+                values = self._apply_implicit_domain(values, result, domain)
+                finite_values = values[np.isfinite(values)]
+                if finite_values.size <= 0:
+                    continue
+                grid = self._pyvista_implicit_grid(result, values)
+                for iso_value in iso_values:
+                    if iso_value < float(np.nanmin(finite_values)) or iso_value > float(np.nanmax(finite_values)):
+                        continue
+                    mesh = grid.contour(isosurfaces=[float(iso_value)], scalars="F")
+                    if getattr(mesh, "n_points", 0) <= 0:
+                        continue
+                    plotter.add_mesh(
+                        mesh,
+                        color=self._equation_rgb_color(row),
+                        opacity=1.0,
+                        smooth_shading=True,
+                        show_edges=True,
+                        edge_color="#1E293B",
+                        line_width=0.7,
+                        ambient=0.28,
+                        diffuse=0.78,
+                        specular=0.18,
+                    )
+                    meshes_added += 1
+                status_parts.append(f"{label}: F={result.point_value:.4g}")
+            except Exception as exc:
+                skipped_parts.append(f"{label}: {exc}")
         if meshes_added <= 0:
-            self.status.setText("No implicit iso surface in the current x/y/z ranges.")
+            suffix = f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""
+            self.status.setText(f"No implicit iso surface in the current x/y/z ranges.{suffix}")
             plotter.render()
             return
         result = first_result
@@ -2822,7 +2787,7 @@ class AdvancedEquationDialog(QDialog):
         plotter.render()
         self.status.setText(
             f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()} | "
-            + " | ".join(status_parts)
+            + " | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )])
         )
 
     @staticmethod
