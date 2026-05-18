@@ -253,9 +253,49 @@ class AdvancedStyleMixin:
                 border-color: #4D7181;
                 color: #FFFFFF;
             }
-            QPushButton#EquationTypeButton:checked {
-                background: #465854;
-                border-color: #2E3E3A;
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_1_Explicit"]:checked {
+                background: #435E6B;
+                border: 2px solid #D7E4EA;
+                color: #FFFFFF;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_2_Implicit"]:checked {
+                background: #554E6F;
+                border: 2px solid #E0DBEF;
+                color: #FFFFFF;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_3_ParametricCurve"]:checked {
+                background: #4C6A4F;
+                border: 2px solid #DDEADC;
+                color: #FFFFFF;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_4_ParametricSurface"]:checked {
+                background: #426C68;
+                border: 2px solid #D8E9E6;
+                color: #FFFFFF;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_5_PolarCylindrical"]:checked {
+                background: #7A5736;
+                border: 2px solid #F0E0CC;
+                color: #FFFFFF;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_6_Spherical"]:checked {
+                background: #674A64;
+                border: 2px solid #EAD9E8;
+                color: #FFFFFF;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_7_InequalityRegion"]:checked {
+                background: #724846;
+                border: 2px solid #EBD6D5;
+                color: #FFFFFF;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_8_SystemIntersection"]:checked {
+                background: #5D527B;
+                border: 2px solid #E2DDEF;
+                color: #FFFFFF;
+            }
+            QPushButton#EquationTypeButton[buttonStyleId="EquationType_9_DifferentialODE"]:checked {
+                background: #416D80;
+                border: 2px solid #D8E8EF;
                 color: #FFFFFF;
             }
             QPushButton#EquationTypeButton:pressed {
