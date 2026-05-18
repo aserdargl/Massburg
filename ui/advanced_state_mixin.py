@@ -7,9 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.figure import Figure
-from mpl_toolkits.mplot3d import proj3d
 
 try:
     import pyvista as pv
@@ -127,7 +124,7 @@ class AdvancedStateMixin:
             "angle_unit": self._angle_unit(),
             "equation_type": self._equation_type(),
             "plot_mode": self._plot_mode(),
-            "plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot",
+            "plot_engine": "pyvista",
             "show_point": self._show_graph_point(),
             "show_infill_preview": bool(getattr(self, "_show_infill_preview", False)),
             "precision": self._global_precision(),
@@ -149,8 +146,8 @@ class AdvancedStateMixin:
                 "resolution": self._implicit_resolution(),
             },
             "camera": {
-                "elev": float(self._matplot_view_elev),
-                "azim": float(self._matplot_view_azim),
+                "elev": float(self._graph_view_elev),
+                "azim": float(self._graph_view_azim),
                 "perspective": bool(self._graph_perspective_enabled),
             },
         }
@@ -340,7 +337,7 @@ class AdvancedStateMixin:
             "angle_unit": str(example.get("angle_unit") or "radian"),
             "equation_type": name,
             "plot_mode": str(example.get("plot_mode") or "2D"),
-            "plot_engine": str(example.get("plot_engine") or "pyvista"),
+            "plot_engine": "pyvista",
             "show_point": bool(example.get("show_point", True)),
             "precision": int(example.get("precision", 0) or 0),
             "stl": dict(example.get("stl") or {"thickness": 0.2, "watertight": True, "resolution": 70}),
@@ -431,9 +428,6 @@ class AdvancedStateMixin:
                 self.btn_mode_2d.setChecked(True)
             equation_type = str(payload.get("equation_type") or ("Implicit" if plot_mode == "Implicit" else "Explicit"))
             self._set_equation_type(equation_type, schedule=False)
-            use_pyvista = str(payload.get("plot_engine") or "").strip().casefold() == "pyvista" or bool(payload.get("pyvista", False))
-            self.btn_pyvista_engine.setChecked(use_pyvista and self._pyvista_runtime_available())
-            self.btn_matplot_engine.setChecked(not self.btn_pyvista_engine.isChecked())
             self.btn_show_point.setChecked(bool(payload.get("show_point", True)))
             self._show_infill_preview = bool(payload.get("show_infill_preview", getattr(self, "_show_infill_preview", False)))
             if hasattr(self, "btn_infill_preview"):
@@ -467,8 +461,8 @@ class AdvancedStateMixin:
             self.implicit_resolution_buttons[closest_label].setChecked(True)
             camera = payload.get("camera") if isinstance(payload.get("camera"), dict) else {}
             try:
-                self._matplot_view_elev = float(camera.get("elev", self._matplot_view_elev))
-                self._matplot_view_azim = float(camera.get("azim", self._matplot_view_azim))
+                self._graph_view_elev = float(camera.get("elev", self._graph_view_elev))
+                self._graph_view_azim = float(camera.get("azim", self._graph_view_azim))
                 self._graph_perspective_enabled = bool(camera.get("perspective", False))
                 if hasattr(self, "btn_perspective_view"):
                     self.btn_perspective_view.setChecked(self._graph_perspective_enabled)

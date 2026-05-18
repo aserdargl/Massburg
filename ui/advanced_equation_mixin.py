@@ -7,9 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.figure import Figure
-from mpl_toolkits.mplot3d import proj3d
 
 try:
     import pyvista as pv
@@ -665,10 +662,6 @@ class AdvancedEquationMixin:
         color = QColor(self._equation_qcolor(row))
         color.setAlpha(255)
         return color
-
-    def _equation_matplotlib_rgba(self, row: int) -> tuple[float, float, float, float]:
-        color = self._equation_plot_qcolor(row)
-        return (color.redF(), color.greenF(), color.blueF(), color.alphaF())
 
     @staticmethod
     def _blend_table_color(color: QColor, base: QColor) -> QColor:

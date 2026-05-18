@@ -7,9 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.figure import Figure
-from mpl_toolkits.mplot3d import proj3d
 
 try:
     import pyvista as pv
@@ -365,13 +362,6 @@ class AdvancedLayoutMixin:
         self.point_labels = []
         self.plot_stack.addWidget(self.plot_widget)
 
-        self.matplot_figure = Figure(figsize=(6, 3), dpi=110)
-        self.matplot_canvas = FigureCanvas(self.matplot_figure)
-        self.matplot_canvas.setObjectName("AdvancedMatPlot3D")
-        self.matplot_canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.matplot_canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.plot_stack.addWidget(self.matplot_canvas)
-
         self.pyvista_plotter = None
         self.pyvista_widget = self._build_pyvista_widget()
         self.pyvista_widget.setObjectName("AdvancedPyVista3D")
@@ -524,27 +514,6 @@ class AdvancedLayoutMixin:
         return panel
 
     def _create_graph_setting_buttons(self):
-        self.engine_group = QButtonGroup(self)
-        self.engine_group.setExclusive(True)
-        self.btn_matplot_engine = QPushButton("MatPlot")
-        self.btn_matplot_engine.setObjectName("ToolWarmButton")
-        self.btn_matplot_engine.setProperty("buttonStyleId", "MatPlotEngineButton")
-        self.btn_matplot_engine.setFixedSize(65, 25)
-        self.btn_matplot_engine.setCheckable(True)
-        self.btn_matplot_engine.setChecked(not self._pyvista_runtime_available())
-        self.btn_matplot_engine.setToolTip("Use the MatPlot 3D engine")
-        self.btn_matplot_engine.clicked.connect(lambda _checked=False: self._schedule_redraw())
-        self.btn_pyvista_engine = QPushButton("PyVista")
-        self.btn_pyvista_engine.setObjectName("ToolWarmButton")
-        self.btn_pyvista_engine.setProperty("buttonStyleId", "PyVistaEngineButton")
-        self.btn_pyvista_engine.setFixedSize(65, 25)
-        self.btn_pyvista_engine.setCheckable(True)
-        self.btn_pyvista_engine.setChecked(self._pyvista_runtime_available())
-        self.btn_pyvista_engine.setToolTip("Use the academic PyVistaQt 3D engine")
-        self.btn_pyvista_engine.clicked.connect(self._on_pyvista_engine_clicked)
-        self.engine_group.addButton(self.btn_matplot_engine)
-        self.engine_group.addButton(self.btn_pyvista_engine)
-
         self.btn_show_point = QPushButton("Point")
         self.btn_show_point.setObjectName("ToolWarmButton")
         self.btn_show_point.setProperty("buttonStyleId", "PointToggleButton")
@@ -596,8 +565,6 @@ class AdvancedLayoutMixin:
         row.setSpacing(6)
         row.addWidget(self.btn_mode_2d)
         row.addWidget(self.btn_mode_3d)
-        row.addWidget(self.btn_matplot_engine)
-        row.addWidget(self.btn_pyvista_engine)
         row.addSpacing(10)
         row.addWidget(self.btn_show_point)
         row.addStretch(1)
@@ -833,9 +800,6 @@ class AdvancedLayoutMixin:
         payload["plot_mode"] = "Implicit" if state_name == "Implicit" else ("3D" if self.btn_mode_3d.isChecked() else "2D")
         self._session_equation_states[state_name] = payload
 
-    def _on_pyvista_engine_clicked(self, checked: bool):
-        self._schedule_redraw()
-
     def _set_plot_mode(self):
         if self._equation_type() == "Implicit":
             self._set_equation_type("Explicit", schedule=False)
@@ -853,15 +817,6 @@ class AdvancedLayoutMixin:
             self.equation_variable_table.setVisible(True)
             self._sync_equation_variable_panel()
         self._sync_equation_range_columns(implicit)
-        if hasattr(self, "btn_matplot_engine"):
-            self.btn_matplot_engine.setEnabled(enabled and not implicit)
-        if hasattr(self, "btn_pyvista_engine"):
-            self.btn_pyvista_engine.setEnabled(enabled and self._pyvista_runtime_available())
-            if implicit and self._pyvista_runtime_available():
-                self.btn_pyvista_engine.setChecked(True)
-            if not self._pyvista_runtime_available():
-                self.btn_pyvista_engine.setToolTip("PyVistaQt needs a desktop graphics context. Install pyvistaqt and run with the normal Qt platform.")
-                self.btn_matplot_engine.setChecked(True)
 
     def _sync_equation_range_columns(self, implicit: bool):
         if not hasattr(self, "equation_table"):
@@ -915,8 +870,8 @@ class AdvancedLayoutMixin:
 
     def _set_graph_camera_view(self, view_key: str):
         elevation, azimuth = self._graph_camera_angles(view_key)
-        self._matplot_view_elev = elevation
-        self._matplot_view_azim = azimuth
+        self._graph_view_elev = elevation
+        self._graph_view_azim = azimuth
         if self._equation_type() != "Implicit":
             self.btn_mode_3d.setChecked(True)
         self._apply_current_graph_camera_view()
@@ -927,26 +882,10 @@ class AdvancedLayoutMixin:
 
     def _apply_current_graph_camera_view(self):
         current = self.plot_stack.currentWidget()
-        if current is self.matplot_canvas and self.matplot_figure.axes:
-            axes = self.matplot_figure.axes[0]
-            if hasattr(axes, "view_init"):
-                axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)
-                self._apply_matplot_projection(axes)
-                self.matplot_canvas.draw_idle()
-                return
         if current is self.pyvista_widget and self.pyvista_plotter is not None:
             self._apply_pyvista_camera()
             self.pyvista_plotter.render()
             return
         if self._plot_mode() in {"3D", "Implicit"}:
             self._redraw_plot()
-
-    def _apply_matplot_projection(self, axes):
-        if not hasattr(axes, "set_proj_type"):
-            return
-        projection = "persp" if self._graph_perspective_enabled else "ortho"
-        try:
-            axes.set_proj_type(projection)
-        except Exception:
-            pass
 

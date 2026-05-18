@@ -7,9 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.figure import Figure
-from mpl_toolkits.mplot3d import proj3d
 
 try:
     import pyvista as pv
@@ -149,8 +146,8 @@ class AdvancedEquationDialog(
         self._syncing_equation_variable_panel = False
         self._graph_perspective_enabled = False
         self._button_styles = self._load_button_styles()
-        self._matplot_view_elev = 26
-        self._matplot_view_azim = -55
+        self._graph_view_elev = 26
+        self._graph_view_azim = -55
         self._stl_thickness = 0.2
         self._stl_watertight = True
         self._stl_resolution = 70

@@ -7,9 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.figure import Figure
-from mpl_toolkits.mplot3d import proj3d
 
 try:
     import pyvista as pv
@@ -108,11 +105,7 @@ class AdvancedRenderMixin:
                 y_name = self._surface_y_name(variables, x_name)
                 if not y_name:
                     raise ValueError("3D requires at least two variables.")
-                if self.btn_pyvista_engine.isChecked():
-                    self._redraw_pyvista_surface(equations, variables, x_name, y_name, preserve_view=preserve_view)
-                    self._preserve_plot_view_on_redraw = False
-                    return
-                self._redraw_matplot_surface(equations, variables, x_name, y_name, preserve_view=preserve_view)
+                self._redraw_pyvista_surface(equations, variables, x_name, y_name, preserve_view=preserve_view)
                 self._preserve_plot_view_on_redraw = False
                 return
             self.plot_stack.setCurrentWidget(self.plot_widget)
@@ -178,10 +171,7 @@ class AdvancedRenderMixin:
         except Exception as exc:
             self._preserve_plot_view_on_redraw = False
             self.plot_widget.setUpdatesEnabled(True)
-            self.matplot_canvas.setUpdatesEnabled(True)
             self._clear_2d_plot_items()
-            self.matplot_figure.clear()
-            self.matplot_canvas.draw_idle()
             self.status.setText(str(exc))
 
     def _redraw_pyvista_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str, *, preserve_view: bool = False):
@@ -499,8 +489,8 @@ class AdvancedRenderMixin:
             dtype=float,
         )
         distance = max(float(np.nanmax(np.where(np.isfinite(spans), spans, 0.0))), 1.0) * 2.5
-        elevation = np.deg2rad(float(self._matplot_view_elev))
-        azimuth = np.deg2rad(float(self._matplot_view_azim))
+        elevation = np.deg2rad(float(self._graph_view_elev))
+        azimuth = np.deg2rad(float(self._graph_view_azim))
         direction = np.array(
             [
                 np.cos(elevation) * np.cos(azimuth),
@@ -537,124 +527,6 @@ class AdvancedRenderMixin:
                 camera.parallel_projection = not bool(self._graph_perspective_enabled)
             except Exception:
                 pass
-
-    def _redraw_matplot_surface(self, equations: list[tuple[str, str]], variables: list[AdvancedVariable], x_name: str, y_name: str, *, preserve_view: bool = False):
-        self.plot_stack.setCurrentWidget(self.matplot_canvas)
-        previous_limits = None
-        if preserve_view and self.matplot_figure.axes:
-            previous_axes = self.matplot_figure.axes[0]
-            if hasattr(previous_axes, "get_xlim3d"):
-                previous_limits = (previous_axes.get_xlim3d(), previous_axes.get_ylim3d(), previous_axes.get_zlim3d())
-        if preserve_view:
-            self.matplot_canvas.setUpdatesEnabled(False)
-        self.matplot_figure.clear()
-        self.matplot_figure.patch.set_facecolor("#FFFFFF")
-        axes = self.matplot_figure.add_subplot(111, projection="3d")
-        sample_count = SURFACE_SAMPLE_COUNT
-        edge_color = "#64748B" if sample_count <= 45 else "#FFFFFF"
-        line_width = 0.22 if sample_count <= 45 else 0.12
-        status_parts = []
-        first_result = None
-        aliases = self._equation_aliases(equations)
-        equation_context = {}
-        point_context = {}
-        show_point = self._show_graph_point()
-        skipped_parts = []
-        surface_grids = []
-        for index, (label, expression) in enumerate(equations):
-            try:
-                equation_variables = self._variables_for_equation_domain(variables, self._equation_domain(index))
-                result = evaluate_advanced_surface(
-                    expression,
-                    equation_variables,
-                    x_name,
-                    y_name,
-                    samples=sample_count,
-                    context_overrides=equation_context,
-                    point_context_overrides=point_context,
-                    callable_aliases=aliases,
-                    angle_unit=self._angle_unit(),
-                )
-            except Exception as exc:
-                skipped_parts.append(f"{label}: {exc}")
-                continue
-            z_values = np.where(np.isfinite(result.z_grid), result.z_grid, np.nan)
-            symbol = advanced_equation_symbol(label)
-            if symbol:
-                equation_context[symbol] = z_values
-                point_context[symbol] = result.point_z
-            if not self._equation_visible(index):
-                continue
-            range_mask = self._equation_range_mask(index, z_values)
-            filtered_z_values = np.where(range_mask, z_values, np.nan)
-            if not np.isfinite(filtered_z_values).any():
-                continue
-            if first_result is None:
-                first_result = result
-            color = self._equation_matplotlib_rgba(index)
-            surface_grids.append(
-                {
-                    "index": index,
-                    "label": label,
-                    "role": self._equation_stl_role(index),
-                    "color": color,
-                    "x_grid": result.x_grid,
-                    "y_grid": result.y_grid,
-                    "z_grid": filtered_z_values,
-                }
-            )
-            surface_kwargs = {"color": color} if len(equations) > 1 else {"cmap": "viridis"}
-            axes.plot_surface(
-                result.x_grid,
-                result.y_grid,
-                filtered_z_values,
-                edgecolor=edge_color,
-                linewidth=line_width,
-                antialiased=True,
-                alpha=1.0,
-                rstride=1,
-                cstride=1,
-                **surface_kwargs,
-            )
-            point_label = f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, z={result.point_z:.4g}"
-            if show_point and bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
-                self._draw_visible_surface_point(axes, result, filtered_z_values, point_label, color=color, offset_index=index)
-            status_parts.append(f"{point_label}, {self._equation_range_text(index)}")
-        preview_count = self._add_matplot_surface_fill_preview(axes, surface_grids)
-        if self._surface_fill_preview_enabled(surface_grids) and not self._surface_fill_preview_pairs(surface_grids):
-            skipped_parts.append("Fill preview needs two surfaces, paired Lower/Upper roles, or one surface with positive Thickness.")
-        if first_result is None:
-            self.matplot_canvas.draw_idle()
-            if preserve_view:
-                self.matplot_canvas.setUpdatesEnabled(True)
-            self.status.setText("No visible equations." + (f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""))
-            return
-        title = f"{self._equation_type()} example: {first_result.x_name}, {first_result.y_name} -> F"
-        axes.set_title(title, fontsize=10, fontweight="semibold", color="#0F172A", pad=10)
-        axes.set_xlabel(f"${first_result.x_name}$", labelpad=8, fontsize=9, color="#0F172A")
-        axes.set_ylabel(f"${first_result.y_name}$", labelpad=8, fontsize=9, color="#0F172A")
-        axes.set_zlabel("$F(x,y)$", labelpad=8, fontsize=9, color="#0F172A")
-        axes.set_box_aspect((1.35, 1.0, 0.62))
-        axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)
-        self._apply_matplot_projection(axes)
-        if previous_limits is not None:
-            axes.set_xlim3d(previous_limits[0])
-            axes.set_ylim3d(previous_limits[1])
-            axes.set_zlim3d(previous_limits[2])
-        axes.grid(True)
-        for axis in (axes.xaxis, axes.yaxis, axes.zaxis):
-            axis.pane.set_facecolor((0.98, 0.99, 1.0, 1.0))
-            axis.pane.set_edgecolor((0.79, 0.86, 0.93, 1.0))
-            axis._axinfo["grid"]["color"] = (0.68, 0.74, 0.82, 0.72)
-            axis._axinfo["grid"]["linewidth"] = 0.65
-        axes.tick_params(axis="both", labelsize=8, colors="#334155", pad=2)
-        axes.tick_params(axis="z", labelsize=8, colors="#334155", pad=2)
-        self.matplot_figure.subplots_adjust(left=0.02, right=0.96, bottom=0.04, top=0.91)
-        self.matplot_canvas.draw_idle()
-        if preserve_view:
-            self.matplot_canvas.setUpdatesEnabled(True)
-        fill_status = [f"Fill preview: {preview_count} volume(s)"] if preview_count else []
-        self.status.setText(" | ".join([*status_parts, *fill_status, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
     def _surface_fill_preview_enabled(self, surface_grids: list[dict]) -> bool:
         if bool(getattr(self, "_stl_fill_between", False)) or bool(getattr(self, "_show_infill_preview", False)):
@@ -781,140 +653,6 @@ class AdvancedRenderMixin:
             return None
         return pv.PolyData(np.asarray(points, dtype=float), np.asarray(lines, dtype=np.int64))
 
-    def _add_matplot_surface_fill_preview(self, axes, surface_grids: list[dict]) -> int:
-        added = 0
-        for pair in self._surface_fill_preview_pairs(surface_grids):
-            color = pair.get("color") or "#64748B"
-            x_grid = np.asarray(pair["x_grid"], dtype=float)
-            y_grid = np.asarray(pair["y_grid"], dtype=float)
-            lower_z = np.asarray(pair["lower_z"], dtype=float)
-            upper_z = np.asarray(pair["upper_z"], dtype=float)
-            valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(lower_z) & np.isfinite(upper_z)
-            if valid.shape[0] < 2 or valid.shape[1] < 2 or not valid.any():
-                continue
-            lower_plot = np.where(valid, lower_z, np.nan)
-            upper_plot = np.where(valid, upper_z, np.nan)
-            axes.plot_surface(x_grid, y_grid, lower_plot, color=color, alpha=0.18, edgecolor="#334155", linewidth=0.12)
-            axes.plot_surface(x_grid, y_grid, upper_plot, color=color, alpha=0.18, edgecolor="#334155", linewidth=0.12)
-            self._plot_matplot_fill_walls(axes, x_grid, y_grid, lower_plot, upper_plot, color)
-            if bool(getattr(self, "_show_infill_preview", False)):
-                self._plot_matplot_infill_lines(axes, x_grid, y_grid, lower_plot, upper_plot)
-            added += 1
-        return added
-
     def _set_infill_preview_enabled(self, enabled: bool):
         self._show_infill_preview = bool(enabled)
         self._schedule_redraw(preserve_view=True)
-
-    @staticmethod
-    def _plot_matplot_fill_walls(axes, x_grid: np.ndarray, y_grid: np.ndarray, lower_z: np.ndarray, upper_z: np.ndarray, color):
-        wall_indices = (
-            (0, slice(None)),
-            (-1, slice(None)),
-            (slice(None), 0),
-            (slice(None), -1),
-        )
-        for row_index, column_index in wall_indices:
-            x_edge = np.asarray(x_grid[row_index, column_index], dtype=float)
-            y_edge = np.asarray(y_grid[row_index, column_index], dtype=float)
-            lower_edge = np.asarray(lower_z[row_index, column_index], dtype=float)
-            upper_edge = np.asarray(upper_z[row_index, column_index], dtype=float)
-            x_wall = np.vstack((x_edge, x_edge))
-            y_wall = np.vstack((y_edge, y_edge))
-            z_wall = np.vstack((lower_edge, upper_edge))
-            axes.plot_surface(x_wall, y_wall, z_wall, color=color, alpha=0.20, edgecolor="#334155", linewidth=0.12)
-
-    @staticmethod
-    def _plot_matplot_infill_lines(axes, x_grid: np.ndarray, y_grid: np.ndarray, lower_z: np.ndarray, upper_z: np.ndarray):
-        valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(lower_z) & np.isfinite(upper_z)
-        rows, columns = valid.shape
-        step_i = max(2, rows // 8)
-        step_j = max(2, columns // 8)
-        for i in range(0, rows, step_i):
-            for j in range(0, columns, step_j):
-                if bool(valid[i, j]):
-                    axes.plot(
-                        [x_grid[i, j], x_grid[i, j]],
-                        [y_grid[i, j], y_grid[i, j]],
-                        [lower_z[i, j], upper_z[i, j]],
-                        color="#0F172A",
-                        linewidth=0.45,
-                        alpha=0.45,
-                    )
-
-    def _draw_visible_surface_point(self, axes, result, z_values, point_label: str, *, color: str = "#DC2626", offset_index: int = 0):
-        finite_z = z_values[np.isfinite(z_values)]
-        if finite_z.size:
-            z_min = min(float(np.nanmin(finite_z)), float(result.point_z))
-            z_max = max(float(np.nanmax(finite_z)), float(result.point_z))
-        else:
-            z_min = float(result.point_z) - 0.5
-            z_max = float(result.point_z) + 0.5
-        z_span = max(abs(z_max - z_min), 1.0)
-        guide_min = z_min - z_span * 0.015
-        guide_max = z_max + z_span * 0.015
-        axes.plot(
-            [result.point_x, result.point_x],
-            [result.point_y, result.point_y],
-            [guide_min, guide_max],
-            color="#7F1D1D",
-            linewidth=1.2,
-            alpha=0.75,
-            zorder=80,
-        )
-        axes.scatter(
-            [result.point_x],
-            [result.point_y],
-            [result.point_z],
-            color=color,
-            edgecolors="#FFFFFF",
-            linewidths=1.4,
-            s=58,
-            depthshade=False,
-            zorder=90,
-        )
-
-        projected_x, projected_y, _projected_z = proj3d.proj_transform(
-            result.point_x,
-            result.point_y,
-            result.point_z,
-            axes.get_proj(),
-        )
-        display_x, display_y = axes.transData.transform((projected_x, projected_y))
-        axes_x, axes_y = axes.transAxes.inverted().transform((display_x, display_y))
-        axes.plot(
-            [axes_x],
-            [axes_y],
-            marker="o",
-            markersize=11,
-            markerfacecolor="#111827",
-            markeredgewidth=0,
-            linestyle="None",
-            transform=axes.transAxes,
-            zorder=1000,
-            clip_on=False,
-        )
-        axes.plot(
-            [axes_x],
-            [axes_y],
-            marker="o",
-            markersize=8,
-            markerfacecolor=color,
-            markeredgecolor="#FFFFFF",
-            markeredgewidth=1.4,
-            linestyle="None",
-            transform=axes.transAxes,
-            zorder=1001,
-            clip_on=False,
-        )
-        axes.annotate(
-            point_label,
-            xy=(axes_x, axes_y),
-            xycoords="axes fraction",
-            xytext=(8, 8 + 14 * int(offset_index)),
-            textcoords="offset points",
-            color="#111827",
-            fontsize=8,
-            zorder=1002,
-            bbox={"boxstyle": "round,pad=0.18", "fc": "#FFFFFF", "ec": "#CBD5E1", "lw": 0.8, "alpha": 0.92},
-        )

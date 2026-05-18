@@ -327,13 +327,12 @@ class StandaloneAppTest(unittest.TestCase):
         for old_color in ("#FFF8E8", "#FFFDF4", "#D8BC67", "#B89C45"):
             self.assertNotIn(old_color, source)
 
-    def test_matplot_pyvista_engine_buttons_replace_resolution_path(self):
+    def test_pyvista_only_graph_engine_replaces_resolution_path(self):
         source = advanced_source()
 
-        self.assertIn('QPushButton("MatPlot")', source)
-        self.assertIn('QPushButton("PyVista")', source)
-        self.assertIn("self.engine_group.setExclusive(True)", source)
-        self.assertIn('"plot_engine": "pyvista" if self.btn_pyvista_engine.isChecked() else "matplot"', source)
+        self.assertIn('"plot_engine": "pyvista"', source)
+        self.assertIn("self._redraw_pyvista_surface(equations, variables, x_name, y_name, preserve_view=preserve_view)", source)
+        self.assertNotIn("self.engine_group", source)
         self.assertIn("samples=SURFACE_SAMPLE_COUNT", source)
         for forbidden in (
             "btn_surface_preview",
@@ -595,7 +594,6 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("def _surface_grids_to_filled_stl_mesh(", source)
         self.assertIn("def _surface_fill_preview_pairs(self, surface_grids: list[dict]) -> list[dict]:", source)
         self.assertIn("def _add_pyvista_surface_fill_preview(self, plotter, surface_grids: list[dict], skipped_parts: list[str]) -> int:", source)
-        self.assertIn("def _add_matplot_surface_fill_preview(self, axes, surface_grids: list[dict]) -> int:", source)
         self.assertIn("def _set_infill_preview_enabled(self, enabled: bool):", source)
         self.assertIn("filtered_z_values = np.where(range_mask, z_values, np.nan)", source)
         self.assertIn("z_values = np.where(self._equation_range_mask(index, result.z_grid), result.z_grid, np.nan)", source)
@@ -704,13 +702,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("self._apply_pyvista_camera(previous_camera=previous_camera)", source)
         self.assertIn("def _apply_pyvista_camera(self, *, previous_camera=None):", source)
         self.assertIn("if previous_camera is not None:", source)
-        self.assertIn("previous_limits = (previous_axes.get_xlim3d(), previous_axes.get_ylim3d(), previous_axes.get_zlim3d())", source)
-        self.assertIn("axes.set_xlim3d(previous_limits[0])", source)
         self.assertIn('self.plot_widget.setTitle(f"{self._equation_type()} example", color="#0F172A", size="10pt")', source)
         self.assertIn('self.plot_widget.setLabel("left", "<i>F</i>"', source)
-        self.assertIn('axes.set_title(title, fontsize=10, fontweight="semibold"', source)
-        self.assertIn('axes.set_xlabel(f"${first_result.x_name}$"', source)
-        self.assertIn('axis._axinfo["grid"]["linewidth"] = 0.65', source)
         self.assertIn("show_point and bool(self._equation_range_mask", source)
 
     def test_save_as_uses_same_advanced_state_payload(self):
@@ -736,7 +729,6 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn('self.btn_open_advanced = self._make_header_file_button("Open", "OpenButton", self._open_advanced_state)', source)
         self.assertIn('button.setProperty("buttonStyleId", style_id)', source)
         self.assertIn('setProperty("buttonStyleId", "AddEquationButton")', source)
-        self.assertIn('setProperty("buttonStyleId", "MatPlotEngineButton")', source)
         self.assertIn('self.btn_generate_graph = QPushButton("Generate")', source)
         self.assertIn('self.btn_generate_graph.setProperty("buttonStyleId", "GenerateGraphButton")', source)
         self.assertIn("self.btn_generate_graph.clicked.connect(lambda _checked=False: self._schedule_redraw())", source)
@@ -813,9 +805,7 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("def _open_advanced_state(self):", source)
         self.assertIn("QFileDialog.getOpenFileName", source)
         self.assertIn("def _new_advanced_state(self):", source)
-        self.assertIn('"plot_engine": str(example.get("plot_engine") or "pyvista")', source)
-        self.assertIn("self.btn_matplot_engine.setChecked(not self._pyvista_runtime_available())", source)
-        self.assertIn("self.btn_pyvista_engine.setChecked(self._pyvista_runtime_available())", source)
+        self.assertIn('"plot_engine": "pyvista"', source)
         self.assertIn("self._create_graph_setting_buttons()", source)
         self.assertIn("layout.addWidget(self._build_top_settings_toolbar())", source)
         self.assertIn("QFrame#AdvancedTopSettingsToolbar", source)
@@ -866,16 +856,13 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertLess(button_block.index("implicit_generate_cluster"), button_block.index("AdvancedEquationGenerateCluster"))
         self.assertLess(button_block.index("equation_buttons.addStretch(1)"), button_block.index("AdvancedEquationGenerateCluster"))
-        for graph_button in ("btn_matplot_engine", "btn_pyvista_engine", "btn_show_point"):
-            self.assertNotIn(f"equation_buttons.addWidget(self.{graph_button})", source)
+        self.assertNotIn("equation_buttons.addWidget(self.btn_show_point)", source)
         self.assertNotIn("controls.addLayout(self._build_graph_mode_toolbar())", source)
         self.assertNotIn("def _build_graph_mode_toolbar", source)
         top_settings_block = source[source.index("def _build_top_settings_toolbar"):source.index("def _angle_unit")]
         expected_graph_order = [
             "btn_mode_2d",
             "btn_mode_3d",
-            "btn_matplot_engine",
-            "btn_pyvista_engine",
             "btn_show_point",
         ]
         graph_positions = [top_settings_block.index(name) for name in expected_graph_order]
@@ -979,9 +966,8 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("self.btn_perspective_view.toggled.connect(self._set_graph_perspective_enabled)", graph_view_block)
         self.assertIn('if self._equation_type() != "Implicit":\n            self.btn_mode_3d.setChecked(True)', source)
         self.assertIn("def _apply_current_graph_camera_view(self):", source)
-        self.assertIn("axes.view_init(elev=self._matplot_view_elev, azim=self._matplot_view_azim)", source)
-        self.assertIn('projection = "persp" if self._graph_perspective_enabled else "ortho"', source)
-        self.assertIn("axes.set_proj_type(projection)", source)
+        self.assertIn("self._graph_view_elev = elevation", source)
+        self.assertIn("self._graph_view_azim = azimuth", source)
         self.assertIn("camera.parallel_projection_on()", source)
         self.assertIn("camera.parallel_projection_off()", source)
         self.assertIn('"perspective": bool(self._graph_perspective_enabled)', source)
@@ -1031,7 +1017,6 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("def _equation_plot_qcolor(self, row: int) -> QColor:", source)
         self.assertIn("color.setAlpha(255)", source)
         self.assertIn("opacity=1.0", source)
-        self.assertIn("alpha=1.0", source)
         self.assertNotIn("_equation_alpha_ratio", source)
         self.assertNotIn("visible_count = sum", source)
         self.assertNotIn("alpha = 0.68", source)
