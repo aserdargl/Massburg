@@ -661,10 +661,10 @@ class AdvancedEquationMixin:
 
     def _equation_effective_thickness(self, row: int, *, fallback: float | None = None) -> float:
         row_value = self._equation_row_thickness(row)
-        if row_value is not None:
+        if row_value is not None and row_value > 0:
             return max(0.0, float(row_value))
         if fallback is None:
-            fallback = getattr(self, "_stl_thickness", 0.0)
+            fallback = 0.0
         try:
             return max(0.0, float(fallback))
         except (TypeError, ValueError):

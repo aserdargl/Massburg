@@ -149,7 +149,6 @@ class AdvancedEquationDialog(
         self._button_styles = self._load_button_styles()
         self._graph_view_elev = 26
         self._graph_view_azim = -55
-        self._stl_thickness = 0.2
         self._stl_watertight = True
         self._stl_resolution = 70
         self._stl_fill_between = False

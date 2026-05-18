@@ -592,15 +592,6 @@ class AdvancedLayoutMixin:
         layout.setContentsMargins(6, 4, 6, 4)
         layout.setSpacing(4)
 
-        thickness_label = self._make_stepper_label("Thick")
-        thickness_label.setToolTip("STL shell thickness or single-surface fill thickness")
-        self.stl_thickness_spin = CompactDoubleButtonStepper(0.0, 1.0e6, float(self._stl_thickness))
-        self.stl_thickness_spin.setObjectName("STLCompactStepper")
-        self.stl_thickness_spin.setDecimals(4)
-        self.stl_thickness_spin.setSingleStep(0.1)
-        self.stl_thickness_spin.setFixedSize(58, 25)
-        self.stl_thickness_spin.valueChanged.connect(self._set_stl_thickness)
-
         resolution_label = self._make_stepper_label("Res")
         resolution_label.setToolTip("Implicit preview and STL mesh/export resolution")
         self.stl_resolution_stepper = CompactButtonStepper(20, 180, int(self._stl_resolution))
@@ -617,8 +608,6 @@ class AdvancedLayoutMixin:
         self.btn_stl_fill_between.toggled.connect(self._set_stl_fill_between)
 
         for widget in (
-            thickness_label,
-            self.stl_thickness_spin,
             resolution_label,
             self.stl_resolution_stepper,
             self.btn_stl_watertight,

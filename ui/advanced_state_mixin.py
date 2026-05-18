@@ -136,7 +136,6 @@ class AdvancedStateMixin:
                 "domain": self._shared_domain_for_new_equation(),
             },
             "stl": {
-                "thickness": float(self._stl_thickness),
                 "watertight": bool(self._stl_watertight),
                 "resolution": int(self._stl_resolution),
                 "fill_between": bool(self._stl_fill_between),
@@ -343,7 +342,7 @@ class AdvancedStateMixin:
             "plot_engine": "pyvista",
             "show_point": bool(example.get("show_point", True)),
             "precision": int(example.get("precision", 0) or 0),
-            "stl": dict(example.get("stl") or {"thickness": 0.2, "watertight": True, "resolution": 70}),
+            "stl": dict(example.get("stl") or {"watertight": True, "resolution": 70}),
             "implicit": implicit,
             "camera": dict(example.get("camera") or {"elev": 26.0, "azim": -55.0}),
         }
@@ -457,7 +456,6 @@ class AdvancedStateMixin:
                 self.global_precision_stepper.setValue(0)
             stl = payload.get("stl") if isinstance(payload.get("stl"), dict) else {}
             try:
-                self._stl_thickness = max(0.0, float(stl.get("thickness", self._stl_thickness)))
                 self._stl_watertight = bool(stl.get("watertight", self._stl_watertight))
                 self._stl_resolution = max(20, min(180, int(stl.get("resolution", self._stl_resolution))))
                 self._stl_fill_between = bool(stl.get("fill_between", self._stl_fill_between))

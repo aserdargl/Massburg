@@ -32,11 +32,6 @@ class AdvancedSTLMixin:
             export_resolution = IMPLICIT_RESOLUTION_PRESETS["Med"]
         return max(self._implicit_resolution(), max(20, min(180, export_resolution)))
 
-    def _set_stl_thickness(self, value: float):
-        self._stl_thickness = max(0.0, float(value))
-        self.status.setText(f"STL thickness: {self._stl_thickness:.4g}")
-        self._schedule_redraw(preserve_view=True)
-
     def _set_stl_resolution(self, value: int):
         self._stl_resolution = max(20, min(180, int(value)))
         self.status.setText(f"Preview/export resolution: {self._stl_resolution}")
@@ -52,8 +47,6 @@ class AdvancedSTLMixin:
         self._schedule_redraw(preserve_view=True)
 
     def _sync_stl_controls_from_state(self):
-        if hasattr(self, "stl_thickness_spin"):
-            self.stl_thickness_spin.setValue(float(self._stl_thickness))
         if hasattr(self, "stl_resolution_stepper"):
             self.stl_resolution_stepper.setValue(int(self._stl_resolution))
         if hasattr(self, "btn_stl_watertight"):
@@ -108,7 +101,7 @@ class AdvancedSTLMixin:
     def _build_stl_mesh(self):
         variables = self._variables()
         if self._plot_mode() == "Implicit":
-            return self._build_implicit_stl_mesh(variables, thickness=self._stl_thickness, resolution=self._stl_resolution)
+            return self._build_implicit_stl_mesh(variables, resolution=self._stl_resolution)
         equations = self._equation_entries()
         if self._plot_mode() == "3D":
             x_name = self._sweep_name(variables)
@@ -379,7 +372,7 @@ class AdvancedSTLMixin:
         if not valid.any():
             return None
         safe_z = np.where(valid, z_grid, np.nanmedian(z_grid[valid]))
-        thickness = max(0.0, float(self._stl_thickness if thickness is None else thickness))
+        thickness = max(0.0, float(0.0 if thickness is None else thickness))
         if thickness > 0:
             lower_z, upper_z = self._surface_thickness_bounds(safe_z, thickness, direction)
             return self._surface_grids_to_filled_stl_mesh(x_grid, y_grid, lower_z, upper_z)
@@ -435,7 +428,8 @@ class AdvancedSTLMixin:
             y_values = parametric_components["y"]
             z_values = parametric_components.get("z", np.zeros_like(x_values))
             length = min(len(x_values), len(y_values), len(z_values), len(parametric_sweep) if parametric_sweep is not None else len(x_values))
-            mesh = self._curve_points_to_stl_mesh(np.column_stack((x_values[:length], y_values[:length], z_values[:length])), thickness=self._stl_thickness)
+            component_thickness = max((self._equation_effective_thickness(row) for row in range(len(equations))), default=0.0)
+            mesh = self._curve_points_to_stl_mesh(np.column_stack((x_values[:length], y_values[:length], z_values[:length])), thickness=component_thickness)
             if mesh is not None and getattr(mesh, "n_points", 0) > 0:
                 meshes.append(mesh)
         if not meshes:
@@ -461,7 +455,7 @@ class AdvancedSTLMixin:
         points = points[finite]
         if len(points) < 2:
             return None
-        radius = max(float(self._stl_thickness if thickness is None else thickness) / 2.0, 1.0e-6)
+        radius = max(float(0.0 if thickness is None else thickness) / 2.0, 1.0e-6)
         line = pv.Spline(points, len(points))
         return line.tube(radius=radius, n_sides=24, capping=bool(self._stl_watertight)).triangulate().clean()
 
