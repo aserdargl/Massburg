@@ -1057,7 +1057,7 @@ class AdvancedEquationMixin:
 
     def _apply_precision_to_equation_variable_row(self, row: int):
         decimals = self._effective_table_row_precision(self.equation_variable_table, row)
-        for column in (VAR_COL_MIN, VAR_COL_MAX, VAR_COL_VALUE):
+        for column in (VAR_COL_MIN, VAR_COL_MAX):
             self._apply_precision_to_spin(self._equation_variable_spin_at(row, column), decimals)
 
     def _apply_precision_to_all_numeric_rows(self):

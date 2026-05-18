@@ -429,7 +429,7 @@ class AdvancedRenderMixin:
                 minimum, maximum = maximum, minimum
             if maximum <= minimum:
                 maximum = minimum + 1.0
-            current = min(max(float(axis_domain.get("current", base.current)), minimum), maximum)
+            current = min(max(float(base.current), minimum), maximum)
             resolved[axis] = AdvancedVariable(
                 name=axis,
                 minimum=minimum,

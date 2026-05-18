@@ -275,9 +275,9 @@ class AdvancedLayoutMixin:
         self.equation_variable_title = QLabel("Selected equation variables")
         self.equation_variable_title.setObjectName("AdvancedVariableSectionTitle")
         variable_layout.addWidget(self.equation_variable_title)
-        self.equation_variable_table = QTableWidget(0, 7)
+        self.equation_variable_table = QTableWidget(0, 5)
         self.equation_variable_table.setObjectName("AdvancedEquationVariableTable")
-        self.equation_variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]", "Value", "Slider"])
+        self.equation_variable_table.setHorizontalHeaderLabels(["Var.", "[", "Min", "Max", "]"])
         self.equation_variable_table.verticalHeader().hide()
         self.equation_variable_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.equation_variable_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -290,8 +290,6 @@ class AdvancedLayoutMixin:
         self.equation_variable_table.setColumnWidth(VAR_COL_MIN, 55)
         self.equation_variable_table.setColumnWidth(VAR_COL_MAX, 55)
         self.equation_variable_table.setColumnWidth(VAR_COL_MAX_INCLUSIVE, 14)
-        self.equation_variable_table.setColumnWidth(VAR_COL_VALUE, 55)
-        self.equation_variable_table.setColumnWidth(VAR_COL_SLIDER, 105)
         self._lock_variable_stepper_columns(self.equation_variable_table)
         self.equation_variable_table.setMinimumHeight(90)
         self.equation_variable_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -472,7 +470,8 @@ class AdvancedLayoutMixin:
     def _lock_variable_stepper_columns(table: QTableWidget):
         header = table.horizontalHeader()
         for column in (VAR_COL_MIN_INCLUSIVE, VAR_COL_MIN, VAR_COL_MAX, VAR_COL_MAX_INCLUSIVE, VAR_COL_VALUE):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+            if column < table.columnCount():
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
 
     def _build_equation_type_panel(self) -> QFrame:
         panel = QFrame()

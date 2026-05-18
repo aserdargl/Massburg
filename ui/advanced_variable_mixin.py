@@ -117,7 +117,7 @@ class AdvancedVariableMixin:
                     steppers.append(spin)
         if hasattr(self, "equation_variable_table"):
             for row in range(self.equation_variable_table.rowCount()):
-                for column in (VAR_COL_MIN, VAR_COL_MAX, VAR_COL_VALUE):
+                for column in (VAR_COL_MIN, VAR_COL_MAX):
                     spin = self._equation_variable_spin_at(row, column)
                     if spin is not None:
                         steppers.append(spin)
@@ -151,10 +151,6 @@ class AdvancedVariableMixin:
     def _equation_variable_spin_at(self, row: int, column: int) -> CompactDoubleButtonStepper | None:
         widget = self.equation_variable_table.cellWidget(row, column)
         return widget if isinstance(widget, CompactDoubleButtonStepper) else None
-
-    def _equation_variable_slider_at(self, row: int) -> QSlider | None:
-        widget = self.equation_variable_table.cellWidget(row, VAR_COL_SLIDER)
-        return widget if isinstance(widget, QSlider) else None
 
     def _variable_bound_inclusive(self, row: int, column: int) -> bool:
         item = self.variable_table.item(row, column)
@@ -314,86 +310,22 @@ class AdvancedVariableMixin:
             self._make_spin(float(axis_domain.get("max", 10.0)), partial(self._on_equation_variable_range_changed, row)),
         )
         self.equation_variable_table.setItem(row, VAR_COL_MAX_INCLUSIVE, self._make_equation_bound_item(bool(axis_domain.get("max_inclusive", True)), lower=False))
-        self.equation_variable_table.setCellWidget(
-            row,
-            VAR_COL_VALUE,
-            self._make_spin(float(axis_domain.get("current", 0.0)), partial(self._on_equation_variable_current_changed, row)),
-        )
-        slider = QSlider(Qt.Orientation.Horizontal)
-        slider.setRange(0, SLIDER_STEPS)
-        slider.setTracking(False)
-        slider.sliderMoved.connect(partial(self._on_equation_variable_slider_moved, row))
-        slider.valueChanged.connect(partial(self._on_equation_variable_slider_changed, row))
-        self.equation_variable_table.setCellWidget(row, VAR_COL_SLIDER, slider)
         self.equation_variable_table.setRowHeight(row, ADVANCED_STEPPER_HEIGHT)
         self._apply_precision_to_equation_variable_row(row)
-        self._sync_equation_variable_slider_from_current(row)
 
     def _equation_variable_row_values(self, row: int) -> tuple[float, float, float]:
         minimum = self._equation_variable_spin_at(row, VAR_COL_MIN).value()
         maximum = self._equation_variable_spin_at(row, VAR_COL_MAX).value()
-        current = self._equation_variable_spin_at(row, VAR_COL_VALUE).value()
+        name_item = self.equation_variable_table.item(row, VAR_COL_NAME)
+        axis = str(name_item.text() if name_item is not None else "").strip()
+        current = next((variable.current for variable in self._variables() if variable.name == axis), 0.0)
         return minimum, maximum, current
-
-    def _sync_equation_variable_slider_from_current(self, row: int):
-        slider = self._equation_variable_slider_at(row)
-        if slider is None:
-            return
-        minimum, maximum, current = self._equation_variable_row_values(row)
-        value = 0 if maximum <= minimum else round((current - minimum) / (maximum - minimum) * SLIDER_STEPS)
-        slider.setValue(int(max(0, min(SLIDER_STEPS, value))))
-
-    def _set_equation_variable_current_value(self, row: int, value: float):
-        spin = self._equation_variable_spin_at(row, VAR_COL_VALUE)
-        if spin is not None:
-            spin.setValue(float(value))
 
     def _on_equation_variable_range_changed(self, row: int, _value: float):
         if self._syncing_equation_variable_panel:
             return
-        minimum, maximum, current = self._equation_variable_row_values(row)
-        if maximum > minimum:
-            self._syncing_equation_variable_panel = True
-            try:
-                self._set_equation_variable_current_value(row, min(max(current, minimum), maximum))
-                self._sync_equation_variable_slider_from_current(row)
-            finally:
-                self._syncing_equation_variable_panel = False
         self._save_equation_variable_panel_to_domain()
         self._schedule_redraw()
-
-    def _on_equation_variable_current_changed(self, row: int, _value: float):
-        if self._syncing_equation_variable_panel:
-            return
-        self._syncing_equation_variable_panel = True
-        try:
-            self._sync_equation_variable_slider_from_current(row)
-        finally:
-            self._syncing_equation_variable_panel = False
-        self._save_equation_variable_panel_to_domain()
-        self._schedule_redraw()
-
-    def _on_equation_variable_slider_changed(self, row: int, value: int):
-        self._set_equation_variable_current_from_slider(row, value, schedule=True)
-
-    def _on_equation_variable_slider_moved(self, row: int, value: int):
-        self._set_equation_variable_current_from_slider(row, value, schedule=False)
-
-    def _set_equation_variable_current_from_slider(self, row: int, value: int, *, schedule: bool):
-        if self._syncing_equation_variable_panel:
-            return
-        minimum, maximum, _current = self._equation_variable_row_values(row)
-        if maximum <= minimum:
-            return
-        current = minimum + (maximum - minimum) * (float(value) / SLIDER_STEPS)
-        self._syncing_equation_variable_panel = True
-        try:
-            self._set_equation_variable_current_value(row, current)
-        finally:
-            self._syncing_equation_variable_panel = False
-        if schedule:
-            self._save_equation_variable_panel_to_domain()
-            self._schedule_redraw(preserve_view=True)
 
     def _on_equation_variable_item_clicked(self, item: QTableWidgetItem):
         if item.column() not in (VAR_COL_MIN_INCLUSIVE, VAR_COL_MAX_INCLUSIVE):
@@ -418,7 +350,6 @@ class AdvancedVariableMixin:
             domain[axis] = {
                 "min": float(minimum),
                 "max": float(maximum),
-                "current": float(min(max(current, minimum), maximum)),
                 "min_inclusive": self._equation_variable_bound_inclusive(variable_row, VAR_COL_MIN_INCLUSIVE),
                 "max_inclusive": self._equation_variable_bound_inclusive(variable_row, VAR_COL_MAX_INCLUSIVE),
             }
@@ -475,7 +406,7 @@ class AdvancedVariableMixin:
                 minimum, maximum = maximum, minimum
             if maximum <= minimum:
                 maximum = minimum + 1.0
-            current = min(max(float(axis_domain.get("current", base.current)), minimum), maximum)
+            current = min(max(float(base.current), minimum), maximum)
             resolved[name] = AdvancedVariable(
                 name=name,
                 minimum=minimum,
