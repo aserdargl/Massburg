@@ -87,6 +87,7 @@ from ui.advanced_constants import (
     EQ_ROLE_COLOR,
     EQ_ROLE_DOMAIN,
     EQ_ROLE_PRECISION,
+    EQ_ROLE_RANGE_ENABLED,
     EQ_ROLE_STL_ROLE,
     EQ_ROLE_VISIBLE,
     EQUATION_TYPE_BUTTON_LABELS,

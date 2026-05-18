@@ -131,6 +131,7 @@ class AdvancedEquationMixin:
         name_item.setData(EQ_ROLE_DOMAIN, self._shared_domain_for_new_equation())
         name_item.setData(EQ_ROLE_PRECISION, None)
         name_item.setData(EQ_ROLE_STL_ROLE, "auto")
+        name_item.setData(EQ_ROLE_RANGE_ENABLED, True)
         name_item.setToolTip("Right-click this row for color and active/passive settings")
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
@@ -188,6 +189,8 @@ class AdvancedEquationMixin:
         menu = QMenu(self.equation_table)
         visible_action = menu.addAction("Set passive" if self._equation_visible(row) else "Set active")
         visible_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_visible(selected_row, not self._equation_visible(selected_row)))
+        range_action = menu.addAction("Disable Min/Max" if self._equation_range_enabled(row) else "Enable Min/Max")
+        range_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_range_enabled(selected_row, not self._equation_range_enabled(selected_row)))
         menu.addSeparator()
         color_action = menu.addAction("Color...")
         color_action.triggered.connect(lambda _checked=False, selected_row=row: self._choose_equation_row_color(selected_row))
@@ -400,6 +403,7 @@ class AdvancedEquationMixin:
                 item = self.equation_table.item(row, column)
                 if item is not None:
                     item.setForeground(QBrush(QColor("#94A3B8")))
+        self._apply_equation_range_enabled_style(row)
         if hasattr(self, "equation_variable_table") and row == self._current_equation_row():
             self._apply_selected_equation_variable_table_color(row)
 
@@ -480,6 +484,51 @@ class AdvancedEquationMixin:
             name_item.setFont(font)
             self._apply_equation_row_color(row, self._equation_color(row))
         self._schedule_redraw()
+
+    def _equation_range_enabled(self, row: int) -> bool:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        value = item.data(EQ_ROLE_RANGE_ENABLED) if item is not None else True
+        return True if value is None else bool(value)
+
+    def _set_equation_range_enabled(self, row: int, enabled: bool):
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is not None:
+            item.setData(EQ_ROLE_RANGE_ENABLED, bool(enabled))
+        self._apply_equation_range_enabled_style(row)
+        self.status.setText(f"Equation Min/Max {'enabled' if enabled else 'disabled'}.")
+        self._schedule_redraw()
+
+    def _apply_equation_range_enabled_style(self, row: int):
+        enabled = self._equation_range_enabled(row)
+        background = "#FFFFFF" if enabled else "#E5E7EB"
+        foreground = "#111827" if enabled else "#6B7280"
+        for column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
+            item = self.equation_table.item(row, column)
+            if item is not None:
+                item.setBackground(QBrush(QColor(background)))
+                item.setForeground(QBrush(QColor(foreground)))
+            widget = self.equation_table.cellWidget(row, column)
+            if isinstance(widget, (CompactButtonStepper, CompactDoubleButtonStepper)):
+                widget.setEnabled(enabled)
+                widget.setStyleSheet(
+                    f"""
+                    QWidget[compactStepper="true"] {{
+                        background: {background};
+                        border: 1px solid {'#829792' if enabled else '#CBD5E1'};
+                        border-radius: 5px;
+                        outline: none;
+                    }}
+                    QLineEdit#CompactStepperField {{
+                        background: transparent;
+                        border: none;
+                        color: {foreground};
+                        font-size: 11px;
+                        padding: 0 0 1px 1px;
+                        margin: 0;
+                        selection-background-color: #C9D8D2;
+                    }}
+                    """
+                )
 
     def _equation_stl_role(self, row: int) -> str:
         item = self.equation_table.item(row, EQ_COL_NAME)
@@ -608,8 +657,10 @@ class AdvancedEquationMixin:
         return f"F={lower}{minimum:.4g},{maximum:.4g}{upper}"
 
     def _equation_range_mask(self, row: int, values) -> np.ndarray:
-        minimum, maximum = self._equation_range(row)
         value_array = np.asarray(values, dtype=float)
+        if not self._equation_range_enabled(row):
+            return np.isfinite(value_array)
+        minimum, maximum = self._equation_range(row)
         lower_mask = value_array >= minimum if self._equation_bound_inclusive(row, EQ_COL_MIN_INCLUSIVE) else value_array > minimum
         upper_mask = value_array <= maximum if self._equation_bound_inclusive(row, EQ_COL_MAX_INCLUSIVE) else value_array < maximum
         return np.isfinite(value_array) & lower_mask & upper_mask

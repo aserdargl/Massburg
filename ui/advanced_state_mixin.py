@@ -95,6 +95,7 @@ class AdvancedStateMixin:
                     "expression": str(expression_item.text() if expression_item is not None else "0").strip() or "0",
                     "range_min": range_minimum,
                     "range_max": range_maximum,
+                    "range_enabled": self._equation_range_enabled(row),
                     "range_min_inclusive": self._equation_bound_inclusive(row, EQ_COL_MIN_INCLUSIVE),
                     "range_max_inclusive": self._equation_bound_inclusive(row, EQ_COL_MAX_INCLUSIVE),
                     "color": self._equation_color(row),
@@ -388,6 +389,7 @@ class AdvancedStateMixin:
                         name_item.setData(EQ_ROLE_PRECISION, None)
                     stl_role = str(equation.get("stl_role") or "auto").strip().lower()
                     name_item.setData(EQ_ROLE_STL_ROLE, stl_role if stl_role in {"auto", "lower", "upper"} else "auto")
+                    name_item.setData(EQ_ROLE_RANGE_ENABLED, bool(equation.get("range_enabled", True)))
                 self._apply_precision_to_equation_row(row)
                 self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})
                 self._set_equation_row_visible(row, bool(equation.get("visible", True)))
