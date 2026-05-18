@@ -131,7 +131,7 @@ class AdvancedEquationMixin:
         name_item.setData(EQ_ROLE_DOMAIN, self._shared_domain_for_new_equation())
         name_item.setData(EQ_ROLE_PRECISION, None)
         name_item.setData(EQ_ROLE_STL_ROLE, "auto")
-        name_item.setData(EQ_ROLE_RANGE_ENABLED, True)
+        name_item.setData(EQ_ROLE_RANGE_ENABLED, False)
         name_item.setToolTip("Right-click this row for color and active/passive settings")
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
@@ -209,6 +209,21 @@ class AdvancedEquationMixin:
             return
         return
 
+    def _on_equation_header_clicked(self, column: int):
+        if column not in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
+            return
+        any_disabled = any(not self._equation_range_enabled(row) for row in range(self.equation_table.rowCount()))
+        self._set_all_equation_ranges_enabled(any_disabled)
+
+    def _set_all_equation_ranges_enabled(self, enabled: bool):
+        for row in range(self.equation_table.rowCount()):
+            item = self.equation_table.item(row, EQ_COL_NAME)
+            if item is not None:
+                item.setData(EQ_ROLE_RANGE_ENABLED, bool(enabled))
+            self._apply_equation_range_enabled_style(row)
+        self.status.setText(f"Equation Min/Max {'enabled' if enabled else 'disabled'} for all rows.")
+        self._schedule_redraw()
+
     def _show_equation_context_menu(self, pos):
         item = self.equation_table.itemAt(pos)
         index = self.equation_table.indexAt(pos)
@@ -220,7 +235,7 @@ class AdvancedEquationMixin:
         menu = QMenu(self.equation_table)
         visible_action = menu.addAction("Set passive" if self._equation_visible(row) else "Set active")
         visible_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_visible(selected_row, not self._equation_visible(selected_row)))
-        range_action = menu.addAction("Disable Min/Max" if self._equation_range_enabled(row) else "Enable Min/Max")
+        range_action = menu.addAction("Disable Min/Max for this row" if self._equation_range_enabled(row) else "Enable Min/Max for this row")
         range_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_range_enabled(selected_row, not self._equation_range_enabled(selected_row)))
         menu.addSeparator()
         color_action = menu.addAction("Color...")

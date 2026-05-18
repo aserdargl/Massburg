@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import numpy as np
-from PyQt6.QtWidgets import QFileDialog, QMessageBox, QDialog
+from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
 try:
     import pyvista as pv
@@ -16,7 +16,6 @@ from advanced_math_service import (
     evaluate_advanced_surface,
 )
 from ui.advanced_constants import IMPLICIT_RESOLUTION_PRESETS
-from ui.advanced_dialog_widgets import STLSettingsDialog
 
 
 class AdvancedSTLMixin:
@@ -26,16 +25,33 @@ class AdvancedSTLMixin:
                 return int(button.property("implicitResolution") or IMPLICIT_RESOLUTION_PRESETS["Med"])
         return IMPLICIT_RESOLUTION_PRESETS["Med"]
 
-    def _show_stl_settings(self):
-        dialog = STLSettingsDialog(self._stl_thickness, self._stl_watertight, self._stl_resolution, self._stl_fill_between, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-        self._stl_thickness, self._stl_watertight, self._stl_resolution, self._stl_fill_between = dialog.values()
-        self.status.setText(
-            f"STL settings: thickness={self._stl_thickness:.4g}, "
-            f"watertight={'on' if self._stl_watertight else 'off'}, "
-            f"resolution={self._stl_resolution}, fill between={'on' if self._stl_fill_between else 'off'}"
-        )
+    def _set_stl_thickness(self, value: float):
+        self._stl_thickness = max(0.0, float(value))
+        self.status.setText(f"STL thickness: {self._stl_thickness:.4g}")
+        self._schedule_redraw(preserve_view=True)
+
+    def _set_stl_resolution(self, value: int):
+        self._stl_resolution = max(20, min(180, int(value)))
+        self.status.setText(f"STL resolution: {self._stl_resolution}")
+
+    def _set_stl_watertight(self, enabled: bool):
+        self._stl_watertight = bool(enabled)
+        self.status.setText(f"STL watertight: {'on' if self._stl_watertight else 'off'}")
+
+    def _set_stl_fill_between(self, enabled: bool):
+        self._stl_fill_between = bool(enabled)
+        self.status.setText(f"STL fill between: {'on' if self._stl_fill_between else 'off'}")
+        self._schedule_redraw(preserve_view=True)
+
+    def _sync_stl_controls_from_state(self):
+        if hasattr(self, "stl_thickness_spin"):
+            self.stl_thickness_spin.setValue(float(self._stl_thickness))
+        if hasattr(self, "stl_resolution_stepper"):
+            self.stl_resolution_stepper.setValue(int(self._stl_resolution))
+        if hasattr(self, "btn_stl_watertight"):
+            self.btn_stl_watertight.setChecked(bool(self._stl_watertight))
+        if hasattr(self, "btn_stl_fill_between"):
+            self.btn_stl_fill_between.setChecked(bool(self._stl_fill_between))
 
     def _export_stl(self):
         if pv is None:

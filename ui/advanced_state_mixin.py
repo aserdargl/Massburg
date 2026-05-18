@@ -389,7 +389,7 @@ class AdvancedStateMixin:
                         name_item.setData(EQ_ROLE_PRECISION, None)
                     stl_role = str(equation.get("stl_role") or "auto").strip().lower()
                     name_item.setData(EQ_ROLE_STL_ROLE, stl_role if stl_role in {"auto", "lower", "upper"} else "auto")
-                    name_item.setData(EQ_ROLE_RANGE_ENABLED, bool(equation.get("range_enabled", True)))
+                    name_item.setData(EQ_ROLE_RANGE_ENABLED, bool(equation.get("range_enabled", False)))
                 self._apply_precision_to_equation_row(row)
                 self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})
                 self._set_equation_row_visible(row, bool(equation.get("visible", True)))
@@ -448,6 +448,7 @@ class AdvancedStateMixin:
                 self._stl_watertight = bool(stl.get("watertight", self._stl_watertight))
                 self._stl_resolution = max(20, min(180, int(stl.get("resolution", self._stl_resolution))))
                 self._stl_fill_between = bool(stl.get("fill_between", self._stl_fill_between))
+                self._sync_stl_controls_from_state()
             except (TypeError, ValueError):
                 pass
             implicit = payload.get("implicit") if isinstance(payload.get("implicit"), dict) else {}

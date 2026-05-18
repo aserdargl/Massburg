@@ -135,6 +135,7 @@ class AdvancedLayoutMixin:
         self.equation_table.setItemDelegate(AdvancedEquationDelegate(self.equation_table))
         self.equation_table.itemChanged.connect(self._on_equation_item_changed)
         self.equation_table.itemClicked.connect(self._on_equation_item_clicked)
+        self.equation_table.horizontalHeader().sectionClicked.connect(self._on_equation_header_clicked)
         self.equation_table.currentCellChanged.connect(lambda _row, _column, _old_row, _old_column: self._sync_equation_variable_panel())
         self.equation_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.equation_table.customContextMenuRequested.connect(self._show_equation_context_menu)
@@ -172,7 +173,7 @@ class AdvancedLayoutMixin:
         )
         equation_buttons.addStretch(1)
         equation_buttons.addWidget(self.implicit_generate_cluster)
-        equation_buttons.addWidget(self._make_equation_button_cluster("AdvancedEquationSTLCluster", self.btn_stl_settings, self.btn_export_stl))
+        equation_buttons.addWidget(self._build_stl_control_cluster())
         self.btn_infill_preview = self._make_graph_toolbar_button("Infill", 52, "Show or hide internal fill preview lines for explicit filled volumes", checkable=True)
         self.btn_infill_preview.setChecked(bool(getattr(self, "_show_infill_preview", False)))
         self.btn_infill_preview.toggled.connect(self._set_infill_preview_enabled)
@@ -553,16 +554,10 @@ class AdvancedLayoutMixin:
         self.btn_show_point.setToolTip("Show or hide the current graph point")
         self.btn_show_point.clicked.connect(lambda _checked=False: self._schedule_redraw())
 
-        self.btn_stl_settings = QPushButton("STL Set")
-        self.btn_stl_settings.setObjectName("ToolWarmButton")
-        self.btn_stl_settings.setProperty("buttonStyleId", "STLSettingsButton")
-        self.btn_stl_settings.setFixedSize(62, 25)
-        self.btn_stl_settings.setToolTip("Set STL thickness, watertight closing, and export resolution")
-        self.btn_stl_settings.clicked.connect(self._show_stl_settings)
-        self.btn_export_stl = QPushButton("STL")
+        self.btn_export_stl = QPushButton("Export STL")
         self.btn_export_stl.setObjectName("ToolWarmButton")
         self.btn_export_stl.setProperty("buttonStyleId", "STLExportButton")
-        self.btn_export_stl.setFixedSize(42, 25)
+        self.btn_export_stl.setFixedSize(82, 25)
         self.btn_export_stl.setToolTip("Export current equation type as STL")
         self.btn_export_stl.clicked.connect(self._export_stl)
 
@@ -617,6 +612,50 @@ class AdvancedLayoutMixin:
         cluster_layout.setSpacing(4)
         for button in buttons:
             cluster_layout.addWidget(button)
+        return cluster
+
+    def _build_stl_control_cluster(self) -> QFrame:
+        cluster = QFrame()
+        cluster.setObjectName("AdvancedEquationSTLCluster")
+        cluster.setFrameShape(QFrame.Shape.StyledPanel)
+        layout = QHBoxLayout(cluster)
+        layout.setContentsMargins(6, 4, 6, 4)
+        layout.setSpacing(4)
+
+        thickness_label = self._make_stepper_label("Thick")
+        thickness_label.setToolTip("STL shell thickness or single-surface fill thickness")
+        self.stl_thickness_spin = CompactDoubleButtonStepper(0.0, 1.0e6, float(self._stl_thickness))
+        self.stl_thickness_spin.setObjectName("STLCompactStepper")
+        self.stl_thickness_spin.setDecimals(4)
+        self.stl_thickness_spin.setSingleStep(0.1)
+        self.stl_thickness_spin.setFixedSize(58, 25)
+        self.stl_thickness_spin.valueChanged.connect(self._set_stl_thickness)
+
+        resolution_label = self._make_stepper_label("Res")
+        resolution_label.setToolTip("STL mesh/export resolution")
+        self.stl_resolution_stepper = CompactButtonStepper(20, 180, int(self._stl_resolution))
+        self.stl_resolution_stepper.setObjectName("STLCompactStepper")
+        self.stl_resolution_stepper.setFixedSize(45, 25)
+        self.stl_resolution_stepper.valueChanged.connect(self._set_stl_resolution)
+
+        self.btn_stl_watertight = self._make_graph_toolbar_button("WT", 32, "Close/cap STL mesh when possible", checkable=True)
+        self.btn_stl_watertight.setChecked(bool(self._stl_watertight))
+        self.btn_stl_watertight.toggled.connect(self._set_stl_watertight)
+
+        self.btn_stl_fill_between = self._make_graph_toolbar_button("Fill", 42, "Fill between paired explicit surfaces or use thickness", checkable=True)
+        self.btn_stl_fill_between.setChecked(bool(self._stl_fill_between))
+        self.btn_stl_fill_between.toggled.connect(self._set_stl_fill_between)
+
+        for widget in (
+            thickness_label,
+            self.stl_thickness_spin,
+            resolution_label,
+            self.stl_resolution_stepper,
+            self.btn_stl_watertight,
+            self.btn_stl_fill_between,
+            self.btn_export_stl,
+        ):
+            layout.addWidget(widget)
         return cluster
 
     def _angle_unit(self) -> str:
