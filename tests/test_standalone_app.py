@@ -341,6 +341,16 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("row_background_css", source)
         self.assertNotIn("_qcolor_to_rgba_css", source)
 
+    def test_popup_menu_checked_indicator_is_small(self):
+        source = advanced_source()
+
+        self.assertIn("QMenu::indicator {", source)
+        self.assertIn("width: 9px;", source)
+        self.assertIn("height: 9px;", source)
+        self.assertIn("QMenu::indicator:checked {", source)
+        self.assertIn("background: #5B7FA5;", source)
+        self.assertIn("border-radius: 4px;", source)
+
     def test_main_surfaces_do_not_use_old_yellow_palette(self):
         source = advanced_source()
 

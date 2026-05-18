@@ -189,6 +189,33 @@ class AdvancedStyleMixin:
                 background: transparent;
                 border: none;
             }
+            QMenu {
+                background: #FAFAF7;
+                border: 1px solid #B8C2BF;
+                border-radius: 5px;
+                color: #1F2A2E;
+                padding: 4px;
+            }
+            QMenu::item {
+                min-height: 20px;
+                padding: 3px 20px 3px 18px;
+                border-radius: 4px;
+            }
+            QMenu::item:selected {
+                background: #E2EAE7;
+                color: #162428;
+            }
+            QMenu::indicator {
+                width: 9px;
+                height: 9px;
+                left: 5px;
+            }
+            QMenu::indicator:checked {
+                image: none;
+                background: #5B7FA5;
+                border: 1px solid #DCE8EF;
+                border-radius: 4px;
+            }
             QFrame#AdvancedPanel {
                 background: #FAFAF7;
                 border: 1px solid #B8C2BF;
