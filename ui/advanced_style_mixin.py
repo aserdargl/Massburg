@@ -401,8 +401,8 @@ class AdvancedStyleMixin:
             }
             QTableWidget#AdvancedVariableTable,
             QTableWidget#AdvancedEquationVariableTable {
-                border: 1px solid #5F6F6B;
-                border-radius: 5px;
+                border: 1px solid #111827;
+                border-radius: 0;
                 background: #FBFBF8;
                 gridline-color: #A7B5B0;
                 color: #1F2A2E;
@@ -415,8 +415,8 @@ class AdvancedStyleMixin:
                 margin: 0;
             }
             QTableWidget#AdvancedEquationTable {
-                border: 1px solid #5F6F6B;
-                border-radius: 5px;
+                border: 1px solid #111827;
+                border-radius: 0;
                 background: #FBFBF8;
                 gridline-color: #A7B5B0;
                 color: #1F2A2E;

@@ -284,8 +284,11 @@ class StandaloneAppTest(unittest.TestCase):
         source = advanced_source()
 
         self.assertIn("gridline-color: #A7B5B0", source)
-        self.assertIn("QTableWidget#AdvancedEquationTable {\n                border: 1px solid #5F6F6B;", source)
-        self.assertIn("QTableWidget#AdvancedVariableTable,\n            QTableWidget#AdvancedEquationVariableTable {\n                border: 1px solid #5F6F6B;", source)
+        self.assertIn("QTableWidget#AdvancedEquationTable {\n                border: 1px solid #111827;", source)
+        self.assertIn("QTableWidget#AdvancedVariableTable,\n            QTableWidget#AdvancedEquationVariableTable {\n                border: 1px solid #111827;", source)
+        self.assertIn("self.equation_table.setFrameShape(QFrame.Shape.Box)", source)
+        self.assertIn("self.variable_table.setFrameShape(QFrame.Shape.Box)", source)
+        self.assertIn("self.equation_variable_table.setFrameShape(QFrame.Shape.Box)", source)
         self.assertIn("border-right: 1px solid #A7B5B0", source)
         self.assertIn("border-bottom: 1px solid #A7B5B0", source)
         self.assertIn("QTableWidget#AdvancedEquationTable QHeaderView::section {\n                background: #DFE7E4;", source)
