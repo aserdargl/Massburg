@@ -151,8 +151,39 @@ class AdvancedEquationMixin:
         return row
 
     def _add_next_equation_row(self):
-        self._add_equation_row("F(x)", "0")
+        self._add_equation_row(self._next_equation_label(), "0")
         self._schedule_redraw()
+
+    def _next_equation_label(self) -> str:
+        arguments = self._default_equation_label_arguments()
+        existing_symbols = {
+            advanced_equation_symbol(label)
+            for label, _expression in self._equation_entries()
+        }
+        existing_symbols = {symbol for symbol in existing_symbols if symbol}
+        if "F" not in existing_symbols:
+            return f"F({arguments})"
+        index = 2
+        while f"F{index}" in existing_symbols:
+            index += 1
+        return f"F{index}({arguments})"
+
+    def _default_equation_label_arguments(self) -> str:
+        equation_type = self._equation_type()
+        if equation_type == "Implicit":
+            return "x,y,z"
+        if equation_type == "Parametric Curve":
+            return "t"
+        if equation_type == "Parametric Surface":
+            return "u,v"
+        if equation_type == "Polar/Cylindrical":
+            return "theta"
+        if equation_type == "Spherical":
+            return "theta,phi"
+        variables = [variable.name for variable in self._variables()]
+        if self._plot_mode() == "3D" or "y" in variables:
+            return "x,y"
+        return "x"
 
     def _remove_selected_equation(self):
         if self.equation_table.rowCount() <= 1:

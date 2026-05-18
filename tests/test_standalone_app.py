@@ -147,6 +147,11 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn('equation.get("range_precision", 0)', source)
         self.assertNotIn('"range_precision"', source)
         self.assertNotIn("AdvancedEquationPrecision", source)
+        self.assertIn("def _next_equation_label(self) -> str:", source)
+        self.assertIn("def _default_equation_label_arguments(self) -> str:", source)
+        self.assertIn('self._add_equation_row(self._next_equation_label(), "0")', source)
+        self.assertIn('return f"F{index}({arguments})"', source)
+        self.assertIn('return "x,y"', source)
 
     def test_implicit_default_uses_mathematical_function_label(self):
         source = (ROOT / "ui" / "advanced_constants.py").read_text(encoding="utf-8")
