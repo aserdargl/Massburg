@@ -391,8 +391,8 @@ class AdvancedVariableMixin:
             self._set_equation_variable_current_value(row, current)
         finally:
             self._syncing_equation_variable_panel = False
-        self._save_equation_variable_panel_to_domain()
         if schedule:
+            self._save_equation_variable_panel_to_domain()
             self._schedule_redraw(preserve_view=True)
 
     def _on_equation_variable_item_clicked(self, item: QTableWidgetItem):

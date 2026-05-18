@@ -735,11 +735,20 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("self._schedule_redraw(preserve_view=True)", source)
         self.assertIn("slider.setTracking(False)", source)
         self.assertIn("slider.sliderMoved.connect(partial(self._on_slider_moved, row))", source)
+        self.assertIn("slider.sliderMoved.connect(partial(self._on_equation_variable_slider_moved, row))", source)
         self.assertIn("def _on_slider_moved(self, row: int, value: int):", source)
+        self.assertIn("def _on_equation_variable_slider_moved(self, row: int, value: int):", source)
         self.assertIn("self._set_current_from_slider(row, value, schedule=False)", source)
         self.assertIn("self._set_current_from_slider(row, value, schedule=True)", source)
+        self.assertIn("self._set_equation_variable_current_from_slider(row, value, schedule=False)", source)
+        self.assertIn("self._set_equation_variable_current_from_slider(row, value, schedule=True)", source)
         slider_move_block = source[source.index("def _on_slider_moved"):source.index("def _set_current_from_slider")]
         self.assertNotIn("_schedule_redraw", slider_move_block)
+        equation_slider_move_block = source[source.index("def _on_equation_variable_slider_moved"):source.index("def _set_equation_variable_current_from_slider")]
+        self.assertNotIn("_schedule_redraw", equation_slider_move_block)
+        equation_slider_set_block = source[source.index("def _set_equation_variable_current_from_slider"):source.index("def _on_equation_variable_item_clicked")]
+        self.assertIn("if schedule:\n            self._save_equation_variable_panel_to_domain()\n            self._schedule_redraw(preserve_view=True)", equation_slider_set_block)
+        self.assertNotIn("self._save_equation_variable_panel_to_domain()\n        if schedule:", equation_slider_set_block)
         self.assertIn("previous_view_range = self.plot_widget.viewRange() if preserve_view else None", source)
         self.assertIn("self.plot_widget.disableAutoRange()", source)
         self.assertIn("self.plot_widget.setRange(xRange=previous_view_range[0], yRange=previous_view_range[1], padding=0)", source)
