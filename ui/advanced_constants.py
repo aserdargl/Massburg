@@ -114,6 +114,7 @@ EQ_ROLE_DOMAIN = int(Qt.ItemDataRole.UserRole) + 2
 EQ_ROLE_PRECISION = int(Qt.ItemDataRole.UserRole) + 3
 EQ_ROLE_STL_ROLE = int(Qt.ItemDataRole.UserRole) + 4
 EQ_ROLE_RANGE_ENABLED = int(Qt.ItemDataRole.UserRole) + 5
+EQ_ROLE_THICKNESS = int(Qt.ItemDataRole.UserRole) + 6
 EQ_COLORED_COLUMNS = {
     EQ_COL_NAME,
     EQ_COL_EXPRESSION,

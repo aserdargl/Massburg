@@ -142,7 +142,9 @@ class AdvancedRenderMixin:
                         first_visible_result = result
                     color = self._equation_plot_qcolor(index)
                     y_values = np.where(range_mask, result.y_values, np.nan)
-                    curve = self.plot_widget.plot(result.x_values, y_values, pen=pg.mkPen(color, width=2.4))
+                    thickness = self._equation_effective_thickness(index)
+                    pen_width = 2.4 if thickness <= 0 else max(2.4, min(14.0, 2.4 + thickness * 2.0))
+                    curve = self.plot_widget.plot(result.x_values, y_values, pen=pg.mkPen(color, width=pen_width))
                     self.plot_curve_items.append(curve)
                     point_visible = show_point and bool(self._equation_range_mask(index, np.array([result.point_y]))[0])
                     if point_visible:
@@ -155,7 +157,7 @@ class AdvancedRenderMixin:
                         self.plot_widget.addItem(point_label)
                         self.point_items.append(point)
                         self.point_labels.append(point_label)
-                    status_parts.append(f"{label}: {result.sweep_name}={result.point_x:.4g}, y={result.point_y:.4g}, {self._equation_range_text(index)}")
+                    status_parts.append(f"{label}: {result.sweep_name}={result.point_x:.4g}, y={result.point_y:.4g}, thick={thickness:.4g}, {self._equation_range_text(index)}")
                 bottom_label = first_visible_result.sweep_name if first_visible_result is not None else self._sweep_name(variables)
                 self.plot_widget.setTitle(f"{self._equation_type()} example", color="#0F172A", size="10pt")
                 self.plot_widget.setLabel("bottom", f"<i>{bottom_label}</i>", **{"font-size": "10pt", "color": "#0F172A"})
@@ -228,6 +230,7 @@ class AdvancedRenderMixin:
                     "label": label,
                     "role": self._equation_stl_role(index),
                     "color": color,
+                    "thickness": self._equation_effective_thickness(index),
                     "x_grid": result.x_grid,
                     "y_grid": result.y_grid,
                     "z_grid": filtered_z_values,
@@ -302,7 +305,6 @@ class AdvancedRenderMixin:
             return
         iso = float(self.implicit_iso_spin.value())
         thickness = max(0.0, float(self.implicit_thickness_spin.value()))
-        iso_values = [iso] if thickness <= 0 else [iso - thickness / 2.0, iso + thickness / 2.0]
         meshes_added = 0
         first_result = None
         status_parts = []
@@ -335,10 +337,28 @@ class AdvancedRenderMixin:
                 if finite_values.size <= 0:
                     continue
                 grid = self._pyvista_implicit_grid(result, values)
-                for iso_value in iso_values:
-                    if iso_value < float(np.nanmin(finite_values)) or iso_value > float(np.nanmax(finite_values)):
+                row_thickness = self._equation_effective_thickness(row, fallback=thickness)
+                if row_thickness > 0:
+                    mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, row_thickness)
+                    if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                         continue
-                    mesh = grid.contour(isosurfaces=[float(iso_value)], scalars="F")
+                    plotter.add_mesh(
+                        mesh,
+                        color=self._equation_rgb_color(row),
+                        opacity=0.38,
+                        smooth_shading=True,
+                        show_edges=True,
+                        edge_color="#1E293B",
+                        line_width=0.45,
+                        ambient=0.32,
+                        diffuse=0.76,
+                        specular=0.16,
+                    )
+                    meshes_added += 1
+                else:
+                    if iso < float(np.nanmin(finite_values)) or iso > float(np.nanmax(finite_values)):
+                        continue
+                    mesh = grid.contour(isosurfaces=[float(iso)], scalars="F")
                     if getattr(mesh, "n_points", 0) <= 0:
                         continue
                     plotter.add_mesh(
@@ -354,7 +374,7 @@ class AdvancedRenderMixin:
                         specular=0.18,
                     )
                     meshes_added += 1
-                status_parts.append(f"{label}: F={result.point_value:.4g}")
+                status_parts.append(f"{label}: F={result.point_value:.4g}, thick={row_thickness:.4g}")
             except Exception as exc:
                 skipped_parts.append(f"{label}: {exc}")
         if meshes_added <= 0:
@@ -532,7 +552,7 @@ class AdvancedRenderMixin:
         if bool(getattr(self, "_stl_fill_between", False)) or bool(getattr(self, "_show_infill_preview", False)):
             return True
         roles = {str(surface.get("role") or "auto").lower() for surface in surface_grids}
-        return "lower" in roles and "upper" in roles
+        return ("lower" in roles and "upper" in roles) or any(float(surface.get("thickness") or 0.0) > 0 for surface in surface_grids)
 
     def _surface_fill_preview_pairs(self, surface_grids: list[dict]) -> list[dict]:
         if not surface_grids or not self._surface_fill_preview_enabled(surface_grids):
@@ -540,6 +560,7 @@ class AdvancedRenderMixin:
         pairs: list[dict] = []
         lower_surfaces = [surface for surface in surface_grids if surface.get("role") == "lower"]
         upper_surfaces = [surface for surface in surface_grids if surface.get("role") == "upper"]
+        fill_requested = bool(getattr(self, "_stl_fill_between", False)) or bool(getattr(self, "_show_infill_preview", False))
         if lower_surfaces or upper_surfaces:
             for pair_index in range(min(len(lower_surfaces), len(upper_surfaces))):
                 lower_surface = lower_surfaces[pair_index]
@@ -558,7 +579,7 @@ class AdvancedRenderMixin:
                 )
             return pairs
 
-        if len(surface_grids) >= 2:
+        if fill_requested and len(surface_grids) >= 2:
             for pair_index in range(0, len(surface_grids) - 1, 2):
                 first_surface = surface_grids[pair_index]
                 second_surface = surface_grids[pair_index + 1]
@@ -576,11 +597,12 @@ class AdvancedRenderMixin:
                 )
             return pairs
 
-        thickness = max(0.0, float(getattr(self, "_stl_thickness", 0.0)))
-        if len(surface_grids) == 1 and thickness > 0:
-            half = thickness / 2.0
-            surface = surface_grids[0]
+        for surface in surface_grids:
+            thickness = max(0.0, float(surface.get("thickness") or 0.0))
+            if thickness <= 0:
+                continue
             z_grid = surface["z_grid"]
+            half = thickness / 2.0
             pairs.append(
                 {
                     "label": surface["label"],

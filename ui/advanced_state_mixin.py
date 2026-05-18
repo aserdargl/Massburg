@@ -99,6 +99,7 @@ class AdvancedStateMixin:
                     "visible": self._equation_visible(row),
                     "precision": self._table_row_precision(self.equation_table, row),
                     "stl_role": self._equation_stl_role(row),
+                    "thickness": self._equation_row_thickness(row),
                     "domain": self._equation_domain(row),
                 }
             )
@@ -386,6 +387,11 @@ class AdvancedStateMixin:
                         name_item.setData(EQ_ROLE_PRECISION, None)
                     stl_role = str(equation.get("stl_role") or "auto").strip().lower()
                     name_item.setData(EQ_ROLE_STL_ROLE, stl_role if stl_role in {"auto", "lower", "upper"} else "auto")
+                    thickness = equation.get("thickness")
+                    try:
+                        name_item.setData(EQ_ROLE_THICKNESS, None if thickness is None else max(0.0, float(thickness)))
+                    except (TypeError, ValueError):
+                        name_item.setData(EQ_ROLE_THICKNESS, None)
                     name_item.setData(EQ_ROLE_RANGE_ENABLED, bool(equation.get("range_enabled", False)))
                 self._apply_precision_to_equation_row(row)
                 self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})

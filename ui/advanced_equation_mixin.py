@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -256,6 +257,19 @@ class AdvancedEquationMixin:
             action.setCheckable(True)
             action.setChecked(current_stl_role == role)
             action.triggered.connect(lambda _checked=False, selected_role=role, selected_row=row: self._set_equation_stl_role(selected_row, selected_role))
+        thickness_menu = menu.addMenu("Thickness")
+        row_thickness = self._equation_row_thickness(row)
+        global_thickness = max(0.0, float(getattr(self, "_stl_thickness", 0.0)))
+        global_thickness_action = thickness_menu.addAction(f"Use global thickness ({global_thickness:.4g})")
+        global_thickness_action.setCheckable(True)
+        global_thickness_action.setChecked(row_thickness is None)
+        global_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_thickness(selected_row, None))
+        no_thickness_action = thickness_menu.addAction("No thickness")
+        no_thickness_action.setCheckable(True)
+        no_thickness_action.setChecked(row_thickness == 0.0)
+        no_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_thickness(selected_row, 0.0))
+        custom_thickness_action = thickness_menu.addAction("Custom thickness...")
+        custom_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._show_equation_thickness_dialog(selected_row))
         menu.exec(self.equation_table.viewport().mapToGlobal(pos))
 
     def _choose_equation_row_color(self, row: int):
@@ -587,8 +601,70 @@ class AdvancedEquationMixin:
             clean_role = "auto"
         item.setData(EQ_ROLE_STL_ROLE, clean_role)
         label = "Auto" if clean_role == "auto" else clean_role.title()
-        item.setToolTip(f"STL Role: {label}. Right-click this row for color, active/passive, precision, and STL role settings.")
+        self._refresh_equation_row_tooltip(row)
         self.status.setText(f"STL role set to {label}.")
+
+    def _equation_row_thickness(self, row: int) -> float | None:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return None
+        value = item.data(EQ_ROLE_THICKNESS)
+        if value is None:
+            return None
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            return None
+
+    def _equation_effective_thickness(self, row: int, *, fallback: float | None = None) -> float:
+        row_value = self._equation_row_thickness(row)
+        if row_value is not None:
+            return max(0.0, float(row_value))
+        if fallback is None:
+            fallback = getattr(self, "_stl_thickness", 0.0)
+        try:
+            return max(0.0, float(fallback))
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _set_equation_row_thickness(self, row: int, value: float | None):
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return
+        if value is None:
+            item.setData(EQ_ROLE_THICKNESS, None)
+            label = "global"
+        else:
+            thickness = max(0.0, float(value))
+            item.setData(EQ_ROLE_THICKNESS, thickness)
+            label = "none" if thickness <= 0 else f"{thickness:.4g}"
+        self._refresh_equation_row_tooltip(row)
+        self.status.setText(f"Equation thickness: {label}.")
+        self._schedule_redraw(preserve_view=True)
+
+    def _show_equation_thickness_dialog(self, row: int):
+        current = self._equation_effective_thickness(row)
+        value, accepted = QInputDialog.getDouble(
+            self,
+            "Equation Thickness",
+            "Thickness",
+            current,
+            0.0,
+            1.0e6,
+            4,
+        )
+        if accepted:
+            self._set_equation_row_thickness(row, value)
+
+    def _refresh_equation_row_tooltip(self, row: int):
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return
+        role = self._equation_stl_role(row)
+        role_label = "Auto" if role == "auto" else role.title()
+        row_thickness = self._equation_row_thickness(row)
+        thickness_label = "Global" if row_thickness is None else ("None" if row_thickness <= 0 else f"{row_thickness:.4g}")
+        item.setToolTip(f"STL Role: {role_label}. Thickness: {thickness_label}. Right-click this row for color, active/passive, precision, STL role, and thickness settings.")
 
     def _equation_entries(self) -> list[tuple[str, str]]:
         entries = []

@@ -149,7 +149,8 @@ class AdvancedSTLMixin:
                 if finite_values.size <= 0:
                     raise ValueError("No finite implicit values in the current domain.")
                 grid = self._pyvista_implicit_grid(result, values)
-                mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, thickness)
+                row_thickness = self._equation_effective_thickness(row, fallback=thickness)
+                mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, row_thickness)
                 if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                     raise ValueError("No mesh at the selected iso/thickness.")
                 meshes.append(mesh)
@@ -199,6 +200,7 @@ class AdvancedSTLMixin:
                         "index": index,
                         "label": label,
                         "role": self._equation_stl_role(index),
+                        "thickness": self._equation_effective_thickness(index),
                         "x_grid": result.x_grid,
                         "y_grid": result.y_grid,
                         "z_grid": z_values,
@@ -206,7 +208,7 @@ class AdvancedSTLMixin:
                 )
                 if self._stl_fill_between:
                     continue
-                mesh = self._surface_grid_to_stl_mesh(result.x_grid, result.y_grid, z_values)
+                mesh = self._surface_grid_to_stl_mesh(result.x_grid, result.y_grid, z_values, thickness=self._equation_effective_thickness(index))
                 if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                     raise ValueError("No finite surface mesh.")
                 meshes.append(mesh)
@@ -261,10 +263,13 @@ class AdvancedSTLMixin:
                 warnings.append(f"Fill Between ignored unpaired surface: {surface_grids[-1]['label']}")
             return meshes
 
-        thickness = max(0.0, float(self._stl_thickness))
-        if len(surface_grids) == 1 and thickness > 0:
-            half = thickness / 2.0
+        thickened_surfaces = [surface for surface in surface_grids if max(0.0, float(surface.get("thickness") or 0.0)) > 0]
+        if thickened_surfaces:
             for surface in surface_grids:
+                thickness = max(0.0, float(surface.get("thickness") or 0.0))
+                if thickness <= 0:
+                    continue
+                half = thickness / 2.0
                 z_grid = surface["z_grid"]
                 mesh = self._surface_grids_to_filled_stl_mesh(
                     surface["x_grid"],
@@ -354,7 +359,7 @@ class AdvancedSTLMixin:
             pass
         return self._fill_mesh_holes(mesh) if self._stl_watertight else mesh
 
-    def _surface_grid_to_stl_mesh(self, x_grid: np.ndarray, y_grid: np.ndarray, z_grid: np.ndarray):
+    def _surface_grid_to_stl_mesh(self, x_grid: np.ndarray, y_grid: np.ndarray, z_grid: np.ndarray, *, thickness: float | None = None):
         valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(z_grid)
         if not valid.any():
             return None
@@ -365,7 +370,7 @@ class AdvancedSTLMixin:
             mesh.clear_data()
         except Exception:
             pass
-        thickness = max(0.0, float(self._stl_thickness))
+        thickness = max(0.0, float(self._stl_thickness if thickness is None else thickness))
         if thickness > 0:
             mesh = mesh.extrude((0.0, 0.0, -thickness), capping=bool(self._stl_watertight)).triangulate().clean()
         elif self._stl_watertight:
@@ -404,7 +409,7 @@ class AdvancedSTLMixin:
                     parametric_sweep = result.x_values
                     continue
                 values = np.where(self._equation_range_mask(index, result.y_values), result.y_values, np.nan)
-                mesh = self._curve_points_to_stl_mesh(np.column_stack((result.x_values, values, np.zeros_like(result.x_values))))
+                mesh = self._curve_points_to_stl_mesh(np.column_stack((result.x_values, values, np.zeros_like(result.x_values))), thickness=self._equation_effective_thickness(index))
                 if mesh is not None and getattr(mesh, "n_points", 0) > 0:
                     meshes.append(mesh)
             except Exception as exc:
@@ -414,7 +419,7 @@ class AdvancedSTLMixin:
             y_values = parametric_components["y"]
             z_values = parametric_components.get("z", np.zeros_like(x_values))
             length = min(len(x_values), len(y_values), len(z_values), len(parametric_sweep) if parametric_sweep is not None else len(x_values))
-            mesh = self._curve_points_to_stl_mesh(np.column_stack((x_values[:length], y_values[:length], z_values[:length])))
+            mesh = self._curve_points_to_stl_mesh(np.column_stack((x_values[:length], y_values[:length], z_values[:length])), thickness=self._stl_thickness)
             if mesh is not None and getattr(mesh, "n_points", 0) > 0:
                 meshes.append(mesh)
         if not meshes:
@@ -434,13 +439,13 @@ class AdvancedSTLMixin:
             return "z"
         return None
 
-    def _curve_points_to_stl_mesh(self, points: np.ndarray):
+    def _curve_points_to_stl_mesh(self, points: np.ndarray, *, thickness: float | None = None):
         points = np.asarray(points, dtype=float)
         finite = np.isfinite(points).all(axis=1)
         points = points[finite]
         if len(points) < 2:
             return None
-        radius = max(float(self._stl_thickness) / 2.0, 1.0e-6)
+        radius = max(float(self._stl_thickness if thickness is None else thickness) / 2.0, 1.0e-6)
         line = pv.Spline(points, len(points))
         return line.tube(radius=radius, n_sides=24, capping=bool(self._stl_watertight)).triangulate().clean()
 
