@@ -965,9 +965,14 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("cluster_layout.setContentsMargins(4, 4, 4, 4)", graph_view_block)
         for label in ('"F"', '"B"', '"T"', '"R"', '"L"', '"ISO"', '"Pers"'):
             self.assertIn(label, graph_view_block)
-        self.assertIn('(("F", "front", "Front view"), ("B", "back", "Back view"))', graph_view_block)
-        self.assertIn('(("T", "top", "Top view"), ("B", "bottom", "Bottom view"))', graph_view_block)
-        self.assertIn('(("R", "right", "Right side view"), ("L", "left", "Left side view"))', graph_view_block)
+        self.assertLess(
+            graph_view_block.index('(("T", "top", "Top view"), ("B", "bottom", "Bottom view"))'),
+            graph_view_block.index('(("F", "front", "Front view"), ("B", "back", "Back view"))'),
+        )
+        self.assertLess(
+            graph_view_block.index('(("F", "front", "Front view"), ("B", "back", "Back view"))'),
+            graph_view_block.index('(("R", "right", "Right side view"), ("L", "left", "Left side view"))'),
+        )
         self.assertIn("cluster_layout.addWidget(button, row, column, Qt.AlignmentFlag.AlignCenter)", graph_view_block)
         self.assertIn("cluster_layout.addWidget(self.btn_iso_view, 3, 0, 1, 2, Qt.AlignmentFlag.AlignCenter)", graph_view_block)
         self.assertIn("cluster_layout.addWidget(self.btn_perspective_view, 4, 0, 1, 2, Qt.AlignmentFlag.AlignCenter)", graph_view_block)

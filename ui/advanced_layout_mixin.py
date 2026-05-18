@@ -754,8 +754,8 @@ class AdvancedLayoutMixin:
         cluster_layout.setHorizontalSpacing(5)
         cluster_layout.setVerticalSpacing(5)
         for row, pair in enumerate((
-            (("F", "front", "Front view"), ("B", "back", "Back view")),
             (("T", "top", "Top view"), ("B", "bottom", "Bottom view")),
+            (("F", "front", "Front view"), ("B", "back", "Back view")),
             (("R", "right", "Right side view"), ("L", "left", "Left side view")),
         )):
             for column, (label, view_key, tooltip) in enumerate(pair):
