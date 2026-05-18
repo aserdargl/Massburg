@@ -1127,6 +1127,17 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertNotIn("visible_count = sum", source)
         self.assertNotIn("alpha = 0.68", source)
 
+    def test_equation_minmax_cells_have_direct_context_menu(self):
+        source = advanced_source()
+
+        self.assertIn("self._attach_equation_range_context_menu(minimum_spin)", source)
+        self.assertIn("self._attach_equation_range_context_menu(maximum_spin)", source)
+        self.assertIn("def _show_equation_range_spin_context_menu(self, spin: CompactDoubleButtonStepper, pos):", source)
+        self.assertIn("for column in (EQ_COL_MIN, EQ_COL_MAX):", source)
+        self.assertIn("field.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)", source)
+        self.assertIn('menu.addAction("Disable Min/Max for this equation" if self._equation_range_enabled(row) else "Enable Min/Max for this equation")', source)
+        self.assertIn("if column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):", source)
+
     def test_button_settings_context_menu_persists_user_file(self):
         source = advanced_source()
         gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")

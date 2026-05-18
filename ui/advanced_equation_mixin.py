@@ -115,6 +115,8 @@ class AdvancedEquationMixin:
         thickness_spin = self._make_equation_thickness_spin(0.0, partial(self._on_equation_thickness_changed, row))
         minimum_spin = self._make_equation_range_spin(-10.0, partial(self._on_equation_range_changed, row))
         maximum_spin = self._make_equation_range_spin(10.0, partial(self._on_equation_range_changed, row))
+        self._attach_equation_range_context_menu(minimum_spin)
+        self._attach_equation_range_context_menu(maximum_spin)
         minimum_inclusive_item = self._make_equation_bound_item(True, lower=True)
         maximum_inclusive_item = self._make_equation_bound_item(True, lower=False)
         color = self._color_to_rgba_text(self._default_equation_color(row))
@@ -280,6 +282,9 @@ class AdvancedEquationMixin:
         if column == EQ_COL_THICKNESS:
             self._show_equation_thickness_precision_menu(row, self.equation_table.viewport().mapToGlobal(pos))
             return
+        if column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
+            self._show_equation_range_context_menu(row, self.equation_table.viewport().mapToGlobal(pos))
+            return
         menu = QMenu(self.equation_table)
         visible_action = menu.addAction("Set passive" if self._equation_visible(row) else "Set active")
         visible_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_visible(selected_row, not self._equation_visible(selected_row)))
@@ -308,6 +313,42 @@ class AdvancedEquationMixin:
             action.setChecked(current_stl_role == role)
             action.triggered.connect(lambda _checked=False, selected_role=role, selected_row=row: self._set_equation_stl_role(selected_row, selected_role))
         menu.exec(self.equation_table.viewport().mapToGlobal(pos))
+
+    def _attach_equation_range_context_menu(self, spin: CompactDoubleButtonStepper):
+        spin.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        spin.customContextMenuRequested.connect(lambda pos, target=spin: self._show_equation_range_spin_context_menu(target, pos))
+        field = getattr(spin, "field", None)
+        if isinstance(field, QLineEdit):
+            field.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            field.customContextMenuRequested.connect(lambda pos, target=spin, child=field: self._show_equation_range_spin_context_menu(target, child.mapTo(target, pos)))
+
+    def _show_equation_range_spin_context_menu(self, spin: CompactDoubleButtonStepper, pos):
+        for row in range(self.equation_table.rowCount()):
+            for column in (EQ_COL_MIN, EQ_COL_MAX):
+                if self.equation_table.cellWidget(row, column) is spin:
+                    self.equation_table.setCurrentCell(row, column)
+                    self._show_equation_range_context_menu(row, spin.mapToGlobal(pos))
+                    return
+
+    def _show_equation_range_context_menu(self, row: int, global_pos):
+        if row < 0:
+            return
+        menu = QMenu(self.equation_table)
+        range_action = menu.addAction("Disable Min/Max for this equation" if self._equation_range_enabled(row) else "Enable Min/Max for this equation")
+        range_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_range_enabled(selected_row, not self._equation_range_enabled(selected_row)))
+        precision_menu = menu.addMenu("Min/Max precision")
+        current_precision = self._table_row_precision(self.equation_table, row)
+        global_action = precision_menu.addAction(f"Use global precision ({self._global_precision()})")
+        global_action.setCheckable(True)
+        global_action.setChecked(current_precision is None)
+        global_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_table_row_precision(self.equation_table, selected_row, None))
+        precision_menu.addSeparator()
+        for decimals in range(0, 7):
+            action = precision_menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(current_precision == decimals)
+            action.triggered.connect(lambda _checked=False, value=decimals, selected_row=row: self._set_table_row_precision(self.equation_table, selected_row, value))
+        menu.exec(global_pos)
 
     def _choose_equation_row_color(self, row: int):
         dialog = EquationColorDialog(self._equation_qcolor(row), self)
