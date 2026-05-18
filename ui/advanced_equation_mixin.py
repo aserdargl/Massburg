@@ -614,37 +614,6 @@ class AdvancedEquationMixin:
         upper_mask = value_array <= maximum if self._equation_bound_inclusive(row, EQ_COL_MAX_INCLUSIVE) else value_array < maximum
         return np.isfinite(value_array) & lower_mask & upper_mask
 
-    def _explicit_surface_placement_enabled(self, row: int) -> bool:
-        if self._equation_type() != "Explicit":
-            return False
-        if self._plot_mode() != "3D":
-            return False
-        return bool(getattr(self, "_stl_fill_between", False)) or self._equation_stl_role(row) in {"lower", "upper"}
-
-    def _explicit_surface_z_values(self, row: int, values, reference_values=None) -> np.ndarray:
-        value_array = np.asarray(values, dtype=float)
-        if not self._explicit_surface_placement_enabled(row):
-            return np.where(self._equation_range_mask(row, value_array), value_array, np.nan)
-        reference_array = np.asarray(value_array if reference_values is None else reference_values, dtype=float)
-        finite_reference = reference_array[np.isfinite(reference_array)]
-        mapped = np.full(value_array.shape, np.nan, dtype=float)
-        finite_values = np.isfinite(value_array)
-        if finite_reference.size <= 0:
-            return mapped
-        source_minimum = float(np.nanmin(finite_reference))
-        source_maximum = float(np.nanmax(finite_reference))
-        target_minimum, target_maximum = self._equation_range(row)
-        if abs(source_maximum - source_minimum) <= 1.0e-12:
-            mapped[finite_values] = (target_minimum + target_maximum) / 2.0
-            return mapped
-        normalized = (value_array[finite_values] - source_minimum) / (source_maximum - source_minimum)
-        mapped[finite_values] = target_minimum + normalized * (target_maximum - target_minimum)
-        return mapped
-
-    def _explicit_surface_point_z(self, row: int, point_value: float, reference_values) -> float:
-        mapped = self._explicit_surface_z_values(row, np.asarray([point_value], dtype=float), reference_values=reference_values)
-        return float(mapped[0]) if mapped.size and np.isfinite(mapped[0]) else float("nan")
-
     def _on_global_precision_changed(self, value: int):
         self._apply_precision_to_all_numeric_rows()
         self._schedule_redraw()

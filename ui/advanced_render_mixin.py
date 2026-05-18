@@ -225,7 +225,8 @@ class AdvancedRenderMixin:
                 point_context[symbol] = result.point_z
             if not self._equation_visible(index):
                 continue
-            filtered_z_values = self._explicit_surface_z_values(index, z_values)
+            range_mask = self._equation_range_mask(index, z_values)
+            filtered_z_values = np.where(range_mask, z_values, np.nan)
             if not np.isfinite(filtered_z_values).any():
                 continue
             if first_result is None:
@@ -252,9 +253,9 @@ class AdvancedRenderMixin:
                 edge_color="#CBD5E1",
                 line_width=0.35,
             )
-            point_z = self._explicit_surface_point_z(index, result.point_z, z_values)
-            if show_point and np.isfinite(point_z):
-                point = pv.PolyData(np.array([[result.point_x, result.point_y, point_z]], dtype=float))
+            point_visible = show_point and bool(self._equation_range_mask(index, np.array([result.point_z]))[0])
+            if point_visible:
+                point = pv.PolyData(np.array([[result.point_x, result.point_y, result.point_z]], dtype=float))
                 plotter.add_mesh(point, color=color, opacity=1.0, point_size=16, render_points_as_spheres=True)
                 plotter.add_point_labels(
                     point,
@@ -267,8 +268,7 @@ class AdvancedRenderMixin:
                     point_size=0,
                     always_visible=True,
                 )
-            z_text = f"z={point_z:.4g}" if np.isfinite(point_z) else "z=out"
-            status_parts.append(f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, {z_text}, {self._equation_range_text(index)}")
+            status_parts.append(f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, z={result.point_z:.4g}, {self._equation_range_text(index)}")
         preview_count = self._add_pyvista_surface_fill_preview(plotter, surface_grids, skipped_parts)
         if first_result is None:
             plotter.render()
@@ -585,7 +585,8 @@ class AdvancedRenderMixin:
                 point_context[symbol] = result.point_z
             if not self._equation_visible(index):
                 continue
-            filtered_z_values = self._explicit_surface_z_values(index, z_values)
+            range_mask = self._equation_range_mask(index, z_values)
+            filtered_z_values = np.where(range_mask, z_values, np.nan)
             if not np.isfinite(filtered_z_values).any():
                 continue
             if first_result is None:
@@ -615,10 +616,9 @@ class AdvancedRenderMixin:
                 cstride=1,
                 **surface_kwargs,
             )
-            point_z = self._explicit_surface_point_z(index, result.point_z, z_values)
-            point_label = f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, z={point_z:.4g}"
-            if show_point and np.isfinite(point_z):
-                self._draw_visible_surface_point(axes, result, filtered_z_values, point_label, color=color, offset_index=index, point_z=point_z)
+            point_label = f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, z={result.point_z:.4g}"
+            if show_point and bool(self._equation_range_mask(index, np.array([result.point_z]))[0]):
+                self._draw_visible_surface_point(axes, result, filtered_z_values, point_label, color=color, offset_index=index)
             status_parts.append(f"{point_label}, {self._equation_range_text(index)}")
         preview_count = self._add_matplot_surface_fill_preview(axes, surface_grids)
         if first_result is None:
@@ -837,15 +837,14 @@ class AdvancedRenderMixin:
                         alpha=0.45,
                     )
 
-    def _draw_visible_surface_point(self, axes, result, z_values, point_label: str, *, color: str = "#DC2626", offset_index: int = 0, point_z: float | None = None):
-        point_z = float(result.point_z if point_z is None else point_z)
+    def _draw_visible_surface_point(self, axes, result, z_values, point_label: str, *, color: str = "#DC2626", offset_index: int = 0):
         finite_z = z_values[np.isfinite(z_values)]
         if finite_z.size:
-            z_min = min(float(np.nanmin(finite_z)), point_z)
-            z_max = max(float(np.nanmax(finite_z)), point_z)
+            z_min = min(float(np.nanmin(finite_z)), float(result.point_z))
+            z_max = max(float(np.nanmax(finite_z)), float(result.point_z))
         else:
-            z_min = point_z - 0.5
-            z_max = point_z + 0.5
+            z_min = float(result.point_z) - 0.5
+            z_max = float(result.point_z) + 0.5
         z_span = max(abs(z_max - z_min), 1.0)
         guide_min = z_min - z_span * 0.015
         guide_max = z_max + z_span * 0.015
@@ -861,7 +860,7 @@ class AdvancedRenderMixin:
         axes.scatter(
             [result.point_x],
             [result.point_y],
-            [point_z],
+            [result.point_z],
             color=color,
             edgecolors="#FFFFFF",
             linewidths=1.4,
@@ -873,7 +872,7 @@ class AdvancedRenderMixin:
         projected_x, projected_y, _projected_z = proj3d.proj_transform(
             result.point_x,
             result.point_y,
-            point_z,
+            result.point_z,
             axes.get_proj(),
         )
         display_x, display_y = axes.transData.transform((projected_x, projected_y))
