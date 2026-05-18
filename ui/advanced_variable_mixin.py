@@ -190,7 +190,7 @@ class AdvancedVariableMixin:
         self._set_current_from_slider(row, value, schedule=True)
 
     def _on_slider_moved(self, row: int, value: int):
-        self._set_current_from_slider(row, value, schedule=False)
+        self._set_current_from_slider(row, value, schedule=True)
 
     def _set_current_from_slider(self, row: int, value: int, *, schedule: bool):
         if self._syncing_controls:

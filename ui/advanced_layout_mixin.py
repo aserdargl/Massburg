@@ -404,7 +404,7 @@ class AdvancedLayoutMixin:
 
         self._redraw_timer = QTimer(self)
         self._redraw_timer.setSingleShot(True)
-        self._redraw_timer.setInterval(0)
+        self._redraw_timer.setInterval(16)
         self._redraw_timer.timeout.connect(self._redraw_plot)
 
     def _build_studio_header(self) -> QFrame:

@@ -99,7 +99,7 @@ class AdvancedEquationMixin:
         self.variable_table.setCellWidget(row, VAR_COL_VALUE, self._make_spin(current, partial(self._on_current_changed, row)))
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setRange(0, SLIDER_STEPS)
-        slider.setTracking(False)
+        slider.setTracking(True)
         slider.sliderMoved.connect(partial(self._on_slider_moved, row))
         slider.valueChanged.connect(partial(self._on_slider_changed, row))
         self.variable_table.setCellWidget(row, VAR_COL_SLIDER, slider)
