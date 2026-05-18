@@ -582,8 +582,17 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertIn("def _set_infill_preview_enabled(self, enabled: bool):", source)
         self.assertIn("filtered_z_values = np.where(range_mask, z_values, np.nan)", source)
         self.assertIn("z_values = np.where(self._equation_range_mask(index, result.z_grid), result.z_grid, np.nan)", source)
-        self.assertNotIn("target_minimum + normalized * (target_maximum - target_minimum)", source)
-        self.assertNotIn("def _explicit_surface_z_values", source)
+        for forbidden in (
+            "target_minimum + normalized * (target_maximum - target_minimum)",
+            "source_minimum",
+            "source_maximum",
+            "Normalize to Band",
+            "Map to Z Band",
+            "def _explicit_surface_z_values",
+            "def _explicit_surface_placement_enabled",
+            "def _explicit_surface_point_z",
+        ):
+            self.assertNotIn(forbidden, source)
         self.assertIn("if bool(getattr(self, \"_show_infill_preview\", False)):", source)
         self.assertIn("if self._stl_fill_between:", source)
         self.assertIn('"role": self._equation_stl_role(index)', source)
