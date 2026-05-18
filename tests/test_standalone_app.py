@@ -33,6 +33,10 @@ class StandaloneAppTest(unittest.TestCase):
 
         self.assertIn('APP_NAME = "Maßburg"', source)
         self.assertIn('WINDOWS_APP_ID = "Massburg.Plotter"', source)
+        self.assertIn("def _restart_inside_project_env() -> None:", source)
+        self.assertIn('env_python = PROJECT_ROOT / "env" / "Scripts" / "python.exe"', source)
+        self.assertIn('os.environ["MASSBURG_ENV_RESTARTED"] = "1"', source)
+        self.assertIn("os.execv(str(env_python)", source)
         self.assertIn("AdvancedEquationDialog(None)", source)
 
     def test_no_dataprep_runtime_imports_remain(self):

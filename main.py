@@ -1,10 +1,34 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
-from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QApplication
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+def _restart_inside_project_env() -> None:
+    if getattr(sys, "frozen", False):
+        return
+    env_python = PROJECT_ROOT / "env" / "Scripts" / "python.exe"
+    if not env_python.exists():
+        return
+    if Path(sys.executable).resolve() == env_python.resolve():
+        return
+    if os.environ.get("MASSBURG_ENV_RESTARTED") == "1":
+        return
+    os.environ["MASSBURG_ENV_RESTARTED"] = "1"
+    os.execv(str(env_python), [str(env_python), str(Path(__file__).resolve()), *sys.argv[1:]])
+
+
+try:
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import QApplication
+except ModuleNotFoundError as exc:
+    if exc.name != "PyQt6":
+        raise
+    _restart_inside_project_env()
+    raise
 
 from ui.advanced_dialog import AdvancedEquationDialog
 
@@ -14,7 +38,7 @@ WINDOWS_APP_ID = "Massburg.Plotter"
 
 
 def _resource_path(*parts: str) -> Path:
-    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)).joinpath(*parts)
+    return Path(getattr(sys, "_MEIPASS", PROJECT_ROOT)).joinpath(*parts)
 
 
 def _set_windows_app_id() -> None:
