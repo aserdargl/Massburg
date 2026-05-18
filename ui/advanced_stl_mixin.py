@@ -25,6 +25,13 @@ class AdvancedSTLMixin:
                 return int(button.property("implicitResolution") or IMPLICIT_RESOLUTION_PRESETS["Med"])
         return IMPLICIT_RESOLUTION_PRESETS["Med"]
 
+    def _implicit_preview_resolution(self) -> int:
+        try:
+            export_resolution = int(getattr(self, "_stl_resolution", IMPLICIT_RESOLUTION_PRESETS["Med"]))
+        except (TypeError, ValueError):
+            export_resolution = IMPLICIT_RESOLUTION_PRESETS["Med"]
+        return max(self._implicit_resolution(), max(20, min(180, export_resolution)))
+
     def _set_stl_thickness(self, value: float):
         self._stl_thickness = max(0.0, float(value))
         self.status.setText(f"STL thickness: {self._stl_thickness:.4g}")
@@ -32,7 +39,8 @@ class AdvancedSTLMixin:
 
     def _set_stl_resolution(self, value: int):
         self._stl_resolution = max(20, min(180, int(value)))
-        self.status.setText(f"STL resolution: {self._stl_resolution}")
+        self.status.setText(f"Preview/export resolution: {self._stl_resolution}")
+        self._schedule_redraw(preserve_view=True)
 
     def _set_stl_watertight(self, enabled: bool):
         self._stl_watertight = bool(enabled)
@@ -488,11 +496,14 @@ class AdvancedSTLMixin:
         half = thickness / 2.0
         return iso - half, iso + half
 
-    def _mesh_from_implicit_grid(self, grid, finite_values: np.ndarray, iso: float, thickness: float, direction: str = "middle"):
+    def _mesh_from_implicit_grid(self, grid, finite_values: np.ndarray, iso: float, thickness: float, direction: str = "middle", *, smooth_band: bool = False):
         if thickness > 0:
             lower, upper = self._implicit_thickness_bounds(iso, thickness, direction)
             if upper < float(np.nanmin(finite_values)) or lower > float(np.nanmax(finite_values)):
                 return None
+            if smooth_band:
+                mesh = grid.contour(isosurfaces=[float(lower), float(upper)], scalars="F").triangulate().clean()
+                return self._fill_mesh_holes(mesh)
             volume = grid.threshold([lower, upper], scalars="F")
             mesh = self._extract_volume_surface(volume).triangulate().clean()
             return self._fill_mesh_holes(mesh)

@@ -603,7 +603,7 @@ class AdvancedLayoutMixin:
         self.stl_thickness_spin.valueChanged.connect(self._set_stl_thickness)
 
         resolution_label = self._make_stepper_label("Res")
-        resolution_label.setToolTip("STL mesh/export resolution")
+        resolution_label.setToolTip("Implicit preview and STL mesh/export resolution")
         self.stl_resolution_stepper = CompactButtonStepper(20, 180, int(self._stl_resolution))
         self.stl_resolution_stepper.setObjectName("STLCompactStepper")
         self.stl_resolution_stepper.setFixedSize(45, 25)

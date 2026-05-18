@@ -320,7 +320,7 @@ class AdvancedRenderMixin:
                 result = evaluate_advanced_implicit(
                     expression,
                     implicit_variables,
-                    samples=self._implicit_resolution(),
+                    samples=self._implicit_preview_resolution(),
                     context_overrides=equation_context,
                     point_context_overrides=point_context,
                     callable_aliases=aliases,
@@ -340,7 +340,14 @@ class AdvancedRenderMixin:
                 grid = self._pyvista_implicit_grid(result, values)
                 row_thickness = self._equation_effective_thickness(row, fallback=thickness)
                 if row_thickness > 0:
-                    mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, row_thickness, direction=self._equation_thickness_direction(row))
+                    mesh = self._mesh_from_implicit_grid(
+                        grid,
+                        finite_values,
+                        iso,
+                        row_thickness,
+                        direction=self._equation_thickness_direction(row),
+                        smooth_band=True,
+                    )
                     if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                         continue
                     plotter.add_mesh(
@@ -404,7 +411,7 @@ class AdvancedRenderMixin:
         self._apply_pyvista_camera(previous_camera=previous_camera)
         plotter.render()
         self.status.setText(
-            f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_resolution()} | "
+            f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_preview_resolution()} | "
             + " | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )])
         )
 
