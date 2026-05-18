@@ -227,8 +227,26 @@ class AdvancedSTLMixin:
                 warnings.append("Fill Between has unmatched Lower/Upper STL roles.")
             return meshes
 
+        if len(surface_grids) >= 2:
+            for pair_index in range(0, len(surface_grids) - 1, 2):
+                first_surface = surface_grids[pair_index]
+                second_surface = surface_grids[pair_index + 1]
+                mesh = self._surface_grids_to_filled_stl_mesh(
+                    first_surface["x_grid"],
+                    first_surface["y_grid"],
+                    first_surface["z_grid"],
+                    second_surface["z_grid"],
+                )
+                if mesh is None or getattr(mesh, "n_points", 0) <= 0:
+                    skipped.append(f"{first_surface['label']}/{second_surface['label']}: no closed volume between these surfaces")
+                    continue
+                meshes.append(mesh)
+            if len(surface_grids) % 2:
+                warnings.append(f"Fill Between ignored unpaired surface: {surface_grids[-1]['label']}")
+            return meshes
+
         thickness = max(0.0, float(self._stl_thickness))
-        if thickness > 0:
+        if len(surface_grids) == 1 and thickness > 0:
             half = thickness / 2.0
             for surface in surface_grids:
                 z_grid = surface["z_grid"]
@@ -244,21 +262,8 @@ class AdvancedSTLMixin:
                 meshes.append(mesh)
             return meshes
 
-        for pair_index in range(0, len(surface_grids) - 1, 2):
-            first_surface = surface_grids[pair_index]
-            second_surface = surface_grids[pair_index + 1]
-            mesh = self._surface_grids_to_filled_stl_mesh(
-                first_surface["x_grid"],
-                first_surface["y_grid"],
-                first_surface["z_grid"],
-                second_surface["z_grid"],
-            )
-            if mesh is None or getattr(mesh, "n_points", 0) <= 0:
-                skipped.append(f"{first_surface['label']}/{second_surface['label']}: no closed volume between these surfaces")
-                continue
-            meshes.append(mesh)
-        if len(surface_grids) % 2:
-            warnings.append(f"Fill Between ignored unpaired surface: {surface_grids[-1]['label']}")
+        if len(surface_grids) == 1:
+            warnings.append("Fill Between needs a second surface or a positive Thickness for a single surface.")
         return meshes
 
     def _surface_grids_to_filled_stl_mesh(

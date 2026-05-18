@@ -621,6 +621,8 @@ class AdvancedRenderMixin:
                 self._draw_visible_surface_point(axes, result, filtered_z_values, point_label, color=color, offset_index=index)
             status_parts.append(f"{point_label}, {self._equation_range_text(index)}")
         preview_count = self._add_matplot_surface_fill_preview(axes, surface_grids)
+        if self._surface_fill_preview_enabled(surface_grids) and not self._surface_fill_preview_pairs(surface_grids):
+            skipped_parts.append("Fill preview needs two surfaces, paired Lower/Upper roles, or one surface with positive Thickness.")
         if first_result is None:
             self.matplot_canvas.draw_idle()
             if preserve_view:
@@ -655,7 +657,7 @@ class AdvancedRenderMixin:
         self.status.setText(" | ".join([*status_parts, *fill_status, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
     def _surface_fill_preview_enabled(self, surface_grids: list[dict]) -> bool:
-        if bool(getattr(self, "_stl_fill_between", False)):
+        if bool(getattr(self, "_stl_fill_between", False)) or bool(getattr(self, "_show_infill_preview", False)):
             return True
         roles = {str(surface.get("role") or "auto").lower() for surface in surface_grids}
         return "lower" in roles and "upper" in roles
@@ -684,38 +686,37 @@ class AdvancedRenderMixin:
                 )
             return pairs
 
-        if not bool(getattr(self, "_stl_fill_between", False)):
-            return []
-        thickness = max(0.0, float(getattr(self, "_stl_thickness", 0.0)))
-        if thickness > 0:
-            half = thickness / 2.0
-            for surface in surface_grids:
-                z_grid = surface["z_grid"]
+        if len(surface_grids) >= 2:
+            for pair_index in range(0, len(surface_grids) - 1, 2):
+                first_surface = surface_grids[pair_index]
+                second_surface = surface_grids[pair_index + 1]
+                if np.asarray(first_surface["z_grid"]).shape != np.asarray(second_surface["z_grid"]).shape:
+                    continue
                 pairs.append(
                     {
-                        "label": surface["label"],
-                        "color": surface.get("color") or "#64748B",
-                        "x_grid": surface["x_grid"],
-                        "y_grid": surface["y_grid"],
-                        "lower_z": z_grid - half,
-                        "upper_z": z_grid + half,
+                        "label": f"{first_surface['label']} - {second_surface['label']}",
+                        "color": second_surface.get("color") or first_surface.get("color") or "#64748B",
+                        "x_grid": first_surface["x_grid"],
+                        "y_grid": first_surface["y_grid"],
+                        "lower_z": np.minimum(first_surface["z_grid"], second_surface["z_grid"]),
+                        "upper_z": np.maximum(first_surface["z_grid"], second_surface["z_grid"]),
                     }
                 )
             return pairs
 
-        for pair_index in range(0, len(surface_grids) - 1, 2):
-            first_surface = surface_grids[pair_index]
-            second_surface = surface_grids[pair_index + 1]
-            if np.asarray(first_surface["z_grid"]).shape != np.asarray(second_surface["z_grid"]).shape:
-                continue
+        thickness = max(0.0, float(getattr(self, "_stl_thickness", 0.0)))
+        if len(surface_grids) == 1 and thickness > 0:
+            half = thickness / 2.0
+            surface = surface_grids[0]
+            z_grid = surface["z_grid"]
             pairs.append(
                 {
-                    "label": f"{first_surface['label']} - {second_surface['label']}",
-                    "color": second_surface.get("color") or first_surface.get("color") or "#64748B",
-                    "x_grid": first_surface["x_grid"],
-                    "y_grid": first_surface["y_grid"],
-                    "lower_z": np.minimum(first_surface["z_grid"], second_surface["z_grid"]),
-                    "upper_z": np.maximum(first_surface["z_grid"], second_surface["z_grid"]),
+                    "label": surface["label"],
+                    "color": surface.get("color") or "#64748B",
+                    "x_grid": surface["x_grid"],
+                    "y_grid": surface["y_grid"],
+                    "lower_z": z_grid - half,
+                    "upper_z": z_grid + half,
                 }
             )
         return pairs
@@ -724,7 +725,11 @@ class AdvancedRenderMixin:
         if pv is None:
             return 0
         added = 0
-        for pair in self._surface_fill_preview_pairs(surface_grids):
+        pairs = self._surface_fill_preview_pairs(surface_grids)
+        if self._surface_fill_preview_enabled(surface_grids) and not pairs:
+            skipped_parts.append("Fill preview needs two surfaces, paired Lower/Upper roles, or one surface with positive Thickness.")
+            return 0
+        for pair in pairs:
             try:
                 mesh = self._surface_grids_to_filled_stl_mesh(
                     pair["x_grid"],
