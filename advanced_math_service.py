@@ -8,10 +8,10 @@ import re
 import numpy as np
 
 from app_utils import pythonize_math_expression
-from formula_evaluator import safe_eval_math_expression
+from formula_evaluator import safe_eval_math_expression, safe_math_names
 
 
-_RESERVED_NAMES = {
+_RESERVED_NAMES = safe_math_names() | {
     "abs",
     "acos",
     "arccos",

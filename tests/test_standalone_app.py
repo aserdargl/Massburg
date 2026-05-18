@@ -205,6 +205,22 @@ class StandaloneAppTest(unittest.TestCase):
         self.assertTrue(np.allclose(second.values, first.values * first.x_values[:, None, None]))
         self.assertEqual(second.point_value, 0.0)
 
+    def test_hyperbolic_functions_are_not_variables(self):
+        import math
+
+        from advanced_math_service import AdvancedVariable, evaluate_advanced_plot, expression_variable_names
+
+        self.assertEqual(expression_variable_names("sinh(x)+cosh(y)+tanh(z)"), ["x", "y", "z"])
+        self.assertEqual(expression_variable_names("arcsinh(x)+asinh(y)+arctanh(z)"), ["x", "y", "z"])
+
+        result = evaluate_advanced_plot(
+            "sinh(x)",
+            [AdvancedVariable("x", -1.0, 1.0, 0.5)],
+            samples=12,
+        )
+
+        self.assertAlmostEqual(result.point_y, math.sinh(0.5), places=3)
+
     def test_variable_open_interval_limits_are_not_sampled(self):
         from advanced_math_service import AdvancedVariable, evaluate_advanced_plot
 

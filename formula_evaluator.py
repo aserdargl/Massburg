@@ -27,12 +27,21 @@ _SAFE_FUNCTIONS = {
     "sin": np.sin,
     "cos": np.cos,
     "tan": np.tan,
+    "sinh": np.sinh,
+    "cosh": np.cosh,
+    "tanh": np.tanh,
     "arcsin": np.arcsin,
     "arccos": np.arccos,
     "arctan": np.arctan,
+    "arcsinh": np.arcsinh,
+    "arccosh": np.arccosh,
+    "arctanh": np.arctanh,
     "asin": np.arcsin,
     "acos": np.arccos,
     "atan": np.arctan,
+    "asinh": np.arcsinh,
+    "acosh": np.arccosh,
+    "atanh": np.arctanh,
     "log": np.log,
     "ln": np.log,
     "log10": np.log10,
@@ -125,6 +134,10 @@ def _safe_numpy_attr(name: str):
     if callable(value) or isinstance(value, (int, float, np.number)):
         return value
     raise ValueError(f"Unsupported numpy attribute: {name}")
+
+
+def safe_math_names() -> set[str]:
+    return set(_SAFE_FUNCTIONS) | {"pi", "e", "np"}
 
 
 def _is_safe_function(function) -> bool:
