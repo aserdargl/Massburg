@@ -272,7 +272,7 @@ class AdvancedEquationMixin:
         custom_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._show_equation_thickness_dialog(selected_row))
         direction_menu = thickness_menu.addMenu("Direction")
         current_direction = self._equation_thickness_direction(row)
-        for direction, text in (("middle", "Middle +/-"), ("plus", "+ Plus"), ("minus", "- Minus")):
+        for direction, text in self._thickness_direction_choices():
             action = direction_menu.addAction(text)
             action.setCheckable(True)
             action.setChecked(current_direction == direction)
@@ -683,21 +683,34 @@ class AdvancedEquationMixin:
         )
         if accepted:
             self._set_equation_row_thickness(row, value)
+            choices = self._thickness_direction_choices()
+            labels = [label for _direction, label in choices]
+            direction_index = next((index for index, (direction_key, _label) in enumerate(choices) if direction_key == self._equation_thickness_direction(row)), 0)
             direction, direction_accepted = QInputDialog.getItem(
                 self,
                 "Equation Thickness Direction",
                 "Direction",
-                ["Middle +/-", "+ Plus", "- Minus"],
-                {"middle": 0, "plus": 1, "minus": 2}.get(self._equation_thickness_direction(row), 0),
+                labels,
+                direction_index,
                 False,
             )
             if direction_accepted:
-                direction_map = {"Middle +/-": "middle", "+ Plus": "plus", "- Minus": "minus"}
+                direction_map = {label: direction_key for direction_key, label in choices}
                 self._set_equation_thickness_direction(row, direction_map.get(str(direction), "middle"))
 
-    @staticmethod
-    def _thickness_direction_label(direction: str) -> str:
-        return {"plus": "+ Plus", "minus": "- Minus", "middle": "Middle +/-", "both": "Middle +/-"}.get(str(direction or "middle"), "Middle +/-")
+    def _thickness_direction_choices(self) -> tuple[tuple[str, str], ...]:
+        if self._equation_type() == "Implicit":
+            return (("middle", "Middle"), ("plus", "Outer"), ("minus", "Inner"))
+        return (("middle", "Middle +/-Z"), ("plus", "+Z"), ("minus", "-Z"))
+
+    def _thickness_direction_label(self, direction: str) -> str:
+        clean_direction = str(direction or "middle").strip().lower()
+        if clean_direction == "both":
+            clean_direction = "middle"
+        for direction_key, label in self._thickness_direction_choices():
+            if direction_key == clean_direction:
+                return label
+        return self._thickness_direction_choices()[0][1]
 
     def _refresh_equation_row_tooltip(self, row: int):
         item = self.equation_table.item(row, EQ_COL_NAME)
