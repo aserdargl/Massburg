@@ -108,9 +108,9 @@ class AdvancedLayoutMixin:
         self.right_column_splitter.setHandleWidth(7)
         top_layout.addWidget(self.right_column_splitter, 1)
 
-        self.equation_table = QTableWidget(0, 7)
+        self.equation_table = QTableWidget(0, 9)
         self.equation_table.setObjectName("AdvancedEquationTable")
-        self.equation_table.setHorizontalHeaderLabels(["[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])
+        self.equation_table.setHorizontalHeaderLabels(["", "t", "[", "Min", "Max", "]", "Min-Max", "Name", "Equation"])
         self.equation_table.verticalHeader().hide()
         self.equation_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.equation_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -119,6 +119,8 @@ class AdvancedLayoutMixin:
         self.equation_table.setShowGrid(True)
         for column in range(self.equation_table.columnCount()):
             self.equation_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
+        self.equation_table.setColumnWidth(EQ_COL_THICKNESS_DIRECTION, 28)
+        self.equation_table.setColumnWidth(EQ_COL_THICKNESS, 55)
         self.equation_table.setColumnWidth(EQ_COL_MIN_INCLUSIVE, 14)
         self.equation_table.setColumnWidth(EQ_COL_MIN, 55)
         self.equation_table.setColumnWidth(EQ_COL_MAX, 55)
@@ -133,6 +135,8 @@ class AdvancedLayoutMixin:
         self.equation_table.itemChanged.connect(self._on_equation_item_changed)
         self.equation_table.itemClicked.connect(self._on_equation_item_clicked)
         self.equation_table.horizontalHeader().sectionClicked.connect(self._on_equation_header_clicked)
+        self.equation_table.horizontalHeader().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.equation_table.horizontalHeader().customContextMenuRequested.connect(self._show_equation_header_context_menu)
         self.equation_table.currentCellChanged.connect(lambda _row, _column, _old_row, _old_column: self._sync_equation_variable_panel())
         self.equation_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.equation_table.customContextMenuRequested.connect(self._show_equation_context_menu)
@@ -461,7 +465,7 @@ class AdvancedLayoutMixin:
     @staticmethod
     def _lock_equation_stepper_columns(table: QTableWidget):
         header = table.horizontalHeader()
-        for column in (EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
+        for column in (EQ_COL_THICKNESS_DIRECTION, EQ_COL_THICKNESS, EQ_COL_MIN_INCLUSIVE, EQ_COL_MIN, EQ_COL_MAX, EQ_COL_MAX_INCLUSIVE):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
 
     @staticmethod

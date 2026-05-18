@@ -101,6 +101,7 @@ class AdvancedStateMixin:
                     "stl_role": self._equation_stl_role(row),
                     "thickness": self._equation_row_thickness(row),
                     "thickness_direction": self._equation_thickness_direction(row),
+                    "thickness_precision": self._equation_thickness_precision(row),
                     "domain": self._equation_domain(row),
                 }
             )
@@ -390,15 +391,22 @@ class AdvancedStateMixin:
                     name_item.setData(EQ_ROLE_STL_ROLE, stl_role if stl_role in {"auto", "lower", "upper"} else "auto")
                     thickness = equation.get("thickness")
                     try:
-                        name_item.setData(EQ_ROLE_THICKNESS, None if thickness is None else max(0.0, float(thickness)))
+                        self._set_equation_row_thickness(row, 0.0 if thickness is None else max(0.0, float(thickness)))
                     except (TypeError, ValueError):
-                        name_item.setData(EQ_ROLE_THICKNESS, None)
+                        self._set_equation_row_thickness(row, 0.0)
                     thickness_direction = str(equation.get("thickness_direction") or "middle").strip().lower()
                     if thickness_direction == "both":
                         thickness_direction = "middle"
                     name_item.setData(EQ_ROLE_THICKNESS_DIRECTION, thickness_direction if thickness_direction in {"middle", "plus", "minus"} else "middle")
+                    thickness_precision = equation.get("thickness_precision")
+                    try:
+                        name_item.setData(EQ_ROLE_THICKNESS_PRECISION, None if thickness_precision is None else max(0, min(12, int(thickness_precision))))
+                    except (TypeError, ValueError):
+                        name_item.setData(EQ_ROLE_THICKNESS_PRECISION, None)
                     name_item.setData(EQ_ROLE_RANGE_ENABLED, bool(equation.get("range_enabled", False)))
                 self._apply_precision_to_equation_row(row)
+                self._apply_precision_to_equation_thickness(row)
+                self._sync_equation_thickness_direction_button(row)
                 self._set_equation_domain(row, equation.get("domain") if isinstance(equation.get("domain"), dict) else {})
                 self._set_equation_row_visible(row, bool(equation.get("visible", True)))
                 self._apply_equation_row_color(row, color)

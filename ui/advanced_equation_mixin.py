@@ -31,7 +31,6 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
-    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -112,6 +111,8 @@ class AdvancedEquationMixin:
     def _add_equation_row(self, label: str, expression: str):
         row = self.equation_table.rowCount()
         self.equation_table.insertRow(row)
+        thickness_button = self._make_equation_thickness_direction_button(row)
+        thickness_spin = self._make_equation_thickness_spin(0.0, partial(self._on_equation_thickness_changed, row))
         minimum_spin = self._make_equation_range_spin(-10.0, partial(self._on_equation_range_changed, row))
         maximum_spin = self._make_equation_range_spin(10.0, partial(self._on_equation_range_changed, row))
         minimum_inclusive_item = self._make_equation_bound_item(True, lower=True)
@@ -130,10 +131,15 @@ class AdvancedEquationMixin:
         name_item.setData(EQ_ROLE_PRECISION, None)
         name_item.setData(EQ_ROLE_STL_ROLE, "auto")
         name_item.setData(EQ_ROLE_RANGE_ENABLED, False)
+        name_item.setData(EQ_ROLE_THICKNESS, 0.0)
+        name_item.setData(EQ_ROLE_THICKNESS_DIRECTION, "middle")
+        name_item.setData(EQ_ROLE_THICKNESS_PRECISION, None)
         name_item.setToolTip("Right-click this row for color and active/passive settings")
         name_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         expression_item = QTableWidgetItem(str(expression or "0"))
         expression_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.equation_table.setCellWidget(row, EQ_COL_THICKNESS_DIRECTION, thickness_button)
+        self.equation_table.setCellWidget(row, EQ_COL_THICKNESS, thickness_spin)
         self.equation_table.setItem(row, EQ_COL_MIN_INCLUSIVE, minimum_inclusive_item)
         self.equation_table.setCellWidget(row, EQ_COL_MIN, minimum_spin)
         self.equation_table.setCellWidget(row, EQ_COL_MAX, maximum_spin)
@@ -143,10 +149,30 @@ class AdvancedEquationMixin:
         self.equation_table.setItem(row, EQ_COL_EXPRESSION, expression_item)
         self._set_equation_domain(row, self._equation_domain(row))
         self._apply_precision_to_equation_row(row)
+        self._apply_precision_to_equation_thickness(row)
         self._apply_equation_row_color(row, color)
         self.equation_table.setRowHeight(row, 25)
         self.equation_table.setCurrentCell(row, EQ_COL_EXPRESSION)
         return row
+
+    def _make_equation_thickness_direction_button(self, row: int) -> QPushButton:
+        button = QPushButton()
+        button.setObjectName("EquationThicknessDirectionButton")
+        button.setProperty("buttonStyleId", "EquationThicknessDirectionButton")
+        button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        button.clicked.connect(lambda _checked=False, selected_row=row: self._show_equation_thickness_direction_menu(selected_row))
+        self._sync_equation_thickness_direction_button(row, button)
+        return button
+
+    def _make_equation_thickness_spin(self, value: float, callback) -> CompactDoubleButtonStepper:
+        spin = CompactDoubleButtonStepper(0.0, 1.0e12, float(value))
+        spin.setObjectName("AdvancedEquationThicknessSpin")
+        spin.setFixedSize(55, 25)
+        spin.setContentsMargins(0, 0, 0, 0)
+        spin.setToolTip("Equation thickness")
+        spin.valueChanged.connect(callback)
+        self._apply_precision_to_spin(spin, self._equation_thickness_precision_default())
+        return spin
 
     def _add_next_equation_row(self):
         self._add_equation_row(self._next_equation_label(), "0")
@@ -213,6 +239,24 @@ class AdvancedEquationMixin:
         any_disabled = any(not self._equation_range_enabled(row) for row in range(self.equation_table.rowCount()))
         self._set_all_equation_ranges_enabled(any_disabled)
 
+    def _show_equation_header_context_menu(self, pos):
+        column = self.equation_table.horizontalHeader().logicalIndexAt(pos)
+        if column != EQ_COL_THICKNESS:
+            return
+        menu = QMenu(self.equation_table)
+        current = self._equation_thickness_column_precision()
+        global_action = menu.addAction(f"Use default precision ({self._equation_thickness_precision_default()})")
+        global_action.setCheckable(True)
+        global_action.setChecked(current is None)
+        global_action.triggered.connect(lambda _checked=False: self._set_all_equation_thickness_precision(None))
+        menu.addSeparator()
+        for decimals in range(0, 7):
+            action = menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(current == decimals)
+            action.triggered.connect(lambda _checked=False, value=decimals: self._set_all_equation_thickness_precision(value))
+        menu.exec(self.equation_table.horizontalHeader().mapToGlobal(pos))
+
     def _set_all_equation_ranges_enabled(self, enabled: bool):
         for row in range(self.equation_table.rowCount()):
             item = self.equation_table.item(row, EQ_COL_NAME)
@@ -230,6 +274,12 @@ class AdvancedEquationMixin:
         row = item.row() if item is not None else index.row()
         column = item.column() if item is not None else index.column()
         self.equation_table.setCurrentCell(row, column)
+        if column == EQ_COL_THICKNESS_DIRECTION:
+            self._show_equation_thickness_direction_menu(row, self.equation_table.viewport().mapToGlobal(pos))
+            return
+        if column == EQ_COL_THICKNESS:
+            self._show_equation_thickness_precision_menu(row, self.equation_table.viewport().mapToGlobal(pos))
+            return
         menu = QMenu(self.equation_table)
         visible_action = menu.addAction("Set passive" if self._equation_visible(row) else "Set active")
         visible_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_visible(selected_row, not self._equation_visible(selected_row)))
@@ -257,26 +307,6 @@ class AdvancedEquationMixin:
             action.setCheckable(True)
             action.setChecked(current_stl_role == role)
             action.triggered.connect(lambda _checked=False, selected_role=role, selected_row=row: self._set_equation_stl_role(selected_row, selected_role))
-        thickness_menu = menu.addMenu("Thickness")
-        row_thickness = self._equation_row_thickness(row)
-        global_thickness = max(0.0, float(getattr(self, "_stl_thickness", 0.0)))
-        global_thickness_action = thickness_menu.addAction(f"Use global thickness ({global_thickness:.4g})")
-        global_thickness_action.setCheckable(True)
-        global_thickness_action.setChecked(row_thickness is None)
-        global_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_thickness(selected_row, None))
-        no_thickness_action = thickness_menu.addAction("No thickness")
-        no_thickness_action.setCheckable(True)
-        no_thickness_action.setChecked(row_thickness == 0.0)
-        no_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_thickness(selected_row, 0.0))
-        custom_thickness_action = thickness_menu.addAction("Custom thickness...")
-        custom_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._show_equation_thickness_dialog(selected_row))
-        direction_menu = thickness_menu.addMenu("Direction")
-        current_direction = self._equation_thickness_direction(row)
-        for direction, text in self._thickness_direction_choices():
-            action = direction_menu.addAction(text)
-            action.setCheckable(True)
-            action.setChecked(current_direction == direction)
-            action.triggered.connect(lambda _checked=False, selected_direction=direction, selected_row=row: self._set_equation_thickness_direction(selected_row, selected_direction))
         menu.exec(self.equation_table.viewport().mapToGlobal(pos))
 
     def _choose_equation_row_color(self, row: int):
@@ -615,6 +645,12 @@ class AdvancedEquationMixin:
         item = self.equation_table.item(row, EQ_COL_NAME)
         if item is None:
             return None
+        spin = self._equation_thickness_spin_at(row)
+        if spin is not None:
+            try:
+                return max(0.0, float(spin.value()))
+            except (TypeError, ValueError):
+                return 0.0
         value = item.data(EQ_ROLE_THICKNESS)
         if value is None:
             return None
@@ -651,6 +687,7 @@ class AdvancedEquationMixin:
         if clean_direction not in {"middle", "plus", "minus"}:
             clean_direction = "middle"
         item.setData(EQ_ROLE_THICKNESS_DIRECTION, clean_direction)
+        self._sync_equation_thickness_direction_button(row)
         self._refresh_equation_row_tooltip(row)
         self.status.setText(f"Equation thickness direction: {self._thickness_direction_label(clean_direction)}.")
         self._schedule_redraw(preserve_view=True)
@@ -660,48 +697,112 @@ class AdvancedEquationMixin:
         if item is None:
             return
         if value is None:
-            item.setData(EQ_ROLE_THICKNESS, None)
-            label = "global"
+            thickness = 0.0
         else:
             thickness = max(0.0, float(value))
-            item.setData(EQ_ROLE_THICKNESS, thickness)
-            label = "none" if thickness <= 0 else f"{thickness:.4g}"
+        item.setData(EQ_ROLE_THICKNESS, thickness)
+        spin = self._equation_thickness_spin_at(row)
+        if spin is not None and abs(float(spin.value()) - thickness) > 1.0e-12:
+            spin.blockSignals(True)
+            spin.setValue(thickness)
+            spin.blockSignals(False)
+        label = "none" if thickness <= 0 else f"{thickness:.4g}"
         self._refresh_equation_row_tooltip(row)
         self.status.setText(f"Equation thickness: {label}.")
         self._schedule_redraw(preserve_view=True)
 
-    def _show_equation_thickness_dialog(self, row: int):
-        current = self._equation_effective_thickness(row)
-        value, accepted = QInputDialog.getDouble(
-            self,
-            "Equation Thickness",
-            "Thickness",
-            current,
-            0.0,
-            1.0e6,
-            4,
-        )
-        if accepted:
-            self._set_equation_row_thickness(row, value)
-            choices = self._thickness_direction_choices()
-            labels = [label for _direction, label in choices]
-            direction_index = next((index for index, (direction_key, _label) in enumerate(choices) if direction_key == self._equation_thickness_direction(row)), 0)
-            direction, direction_accepted = QInputDialog.getItem(
-                self,
-                "Equation Thickness Direction",
-                "Direction",
-                labels,
-                direction_index,
-                False,
-            )
-            if direction_accepted:
-                direction_map = {label: direction_key for direction_key, label in choices}
-                self._set_equation_thickness_direction(row, direction_map.get(str(direction), "middle"))
+    def _on_equation_thickness_changed(self, row: int, value: float):
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is not None:
+            item.setData(EQ_ROLE_THICKNESS, max(0.0, float(value)))
+        self._refresh_equation_row_tooltip(row)
+        self._schedule_redraw(preserve_view=True)
+
+    def _equation_thickness_spin_at(self, row: int) -> CompactDoubleButtonStepper | None:
+        widget = self.equation_table.cellWidget(row, EQ_COL_THICKNESS)
+        return widget if isinstance(widget, CompactDoubleButtonStepper) else None
+
+    def _equation_thickness_precision_default(self) -> int:
+        return 4
+
+    def _equation_thickness_precision(self, row: int) -> int | None:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        value = item.data(EQ_ROLE_THICKNESS_PRECISION) if item is not None else None
+        if value is None or value == "":
+            return None
+        try:
+            return max(0, min(12, int(value)))
+        except (TypeError, ValueError):
+            return None
+
+    def _equation_thickness_effective_precision(self, row: int) -> int:
+        precision = self._equation_thickness_precision(row)
+        return self._equation_thickness_precision_default() if precision is None else precision
+
+    def _equation_thickness_column_precision(self) -> int | None:
+        values = {self._equation_thickness_precision(row) for row in range(self.equation_table.rowCount())}
+        return values.pop() if len(values) == 1 else None
+
+    def _set_equation_thickness_precision(self, row: int, precision: int | None):
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return
+        clean_precision = None if precision is None else max(0, min(12, int(precision)))
+        item.setData(EQ_ROLE_THICKNESS_PRECISION, clean_precision)
+        self._apply_precision_to_equation_thickness(row)
+        label = self._equation_thickness_precision_default() if clean_precision is None else clean_precision
+        self.status.setText(f"Thickness precision: {label}.")
+
+    def _set_all_equation_thickness_precision(self, precision: int | None):
+        for row in range(self.equation_table.rowCount()):
+            self._set_equation_thickness_precision(row, precision)
+        label = self._equation_thickness_precision_default() if precision is None else max(0, min(12, int(precision)))
+        self.status.setText(f"Thickness precision applied to all rows: {label}.")
+
+    def _show_equation_thickness_precision_menu(self, row: int, global_pos):
+        menu = QMenu(self.equation_table)
+        current = self._equation_thickness_precision(row)
+        global_action = menu.addAction(f"Use default precision ({self._equation_thickness_precision_default()})")
+        global_action.setCheckable(True)
+        global_action.setChecked(current is None)
+        global_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_thickness_precision(selected_row, None))
+        menu.addSeparator()
+        for decimals in range(0, 7):
+            action = menu.addAction(f"Precision {decimals}")
+            action.setCheckable(True)
+            action.setChecked(current == decimals)
+            action.triggered.connect(lambda _checked=False, value=decimals, selected_row=row: self._set_equation_thickness_precision(selected_row, value))
+        menu.exec(global_pos)
+
+    def _show_equation_thickness_direction_menu(self, row: int, global_pos=None):
+        menu = QMenu(self.equation_table)
+        current = self._equation_thickness_direction(row)
+        for direction, text in self._thickness_direction_choices():
+            action = menu.addAction(text)
+            action.setCheckable(True)
+            action.setChecked(current == direction)
+            action.triggered.connect(lambda _checked=False, selected_direction=direction, selected_row=row: self._set_equation_thickness_direction(selected_row, selected_direction))
+        if global_pos is None:
+            button = self.equation_table.cellWidget(row, EQ_COL_THICKNESS_DIRECTION)
+            fallback = self.equation_table.visualRect(self.equation_table.model().index(row, EQ_COL_THICKNESS_DIRECTION)).bottomLeft()
+            global_pos = button.mapToGlobal(button.rect().bottomLeft()) if isinstance(button, QPushButton) else self.equation_table.viewport().mapToGlobal(fallback)
+        menu.exec(global_pos)
+
+    def _sync_equation_thickness_direction_button(self, row: int, button: QPushButton | None = None):
+        if button is None:
+            widget = self.equation_table.cellWidget(row, EQ_COL_THICKNESS_DIRECTION)
+            button = widget if isinstance(widget, QPushButton) else None
+        if button is None:
+            return
+        direction = self._equation_thickness_direction(row)
+        label = {"plus": "+", "middle": "M", "minus": "-"}.get(direction, "M")
+        button.setText(label)
+        button.setToolTip(f"Thickness direction: {self._thickness_direction_label(direction)}")
 
     def _thickness_direction_choices(self) -> tuple[tuple[str, str], ...]:
         if self._equation_type() == "Implicit":
-            return (("middle", "Middle"), ("plus", "Outer"), ("minus", "Inner"))
-        return (("middle", "Middle +/-Z"), ("plus", "+Z"), ("minus", "-Z"))
+            return (("plus", "Outer"), ("middle", "Middle"), ("minus", "Inner"))
+        return (("plus", "+Z"), ("middle", "Middle +/-Z"), ("minus", "-Z"))
 
     def _thickness_direction_label(self, direction: str) -> str:
         clean_direction = str(direction or "middle").strip().lower()
@@ -719,9 +820,9 @@ class AdvancedEquationMixin:
         role = self._equation_stl_role(row)
         role_label = "Auto" if role == "auto" else role.title()
         row_thickness = self._equation_row_thickness(row)
-        thickness_label = "Global" if row_thickness is None else ("None" if row_thickness <= 0 else f"{row_thickness:.4g}")
+        thickness_label = "None" if row_thickness is None or row_thickness <= 0 else f"{row_thickness:.4g}"
         direction_label = self._thickness_direction_label(self._equation_thickness_direction(row))
-        item.setToolTip(f"STL Role: {role_label}. Thickness: {thickness_label}. Direction: {direction_label}. Right-click this row for color, active/passive, precision, STL role, and thickness settings.")
+        item.setToolTip(f"STL Role: {role_label}. Thickness: {thickness_label}. Direction: {direction_label}. Right-click this row for color, active/passive, precision, and STL role.")
 
     def _equation_entries(self) -> list[tuple[str, str]]:
         entries = []
@@ -945,6 +1046,9 @@ class AdvancedEquationMixin:
         decimals = self._effective_table_row_precision(self.equation_table, row)
         for column in (EQ_COL_MIN, EQ_COL_MAX):
             self._apply_precision_to_spin(self._equation_range_spin_at(row, column), decimals)
+
+    def _apply_precision_to_equation_thickness(self, row: int):
+        self._apply_precision_to_spin(self._equation_thickness_spin_at(row), self._equation_thickness_effective_precision(row))
 
     def _apply_precision_to_variable_row(self, row: int):
         decimals = self._effective_table_row_precision(self.variable_table, row)
