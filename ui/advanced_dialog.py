@@ -134,6 +134,7 @@ class AdvancedEquationDialog(
         self.parent_window = parent
         self.setObjectName("AdvancedEquationDialog")
         self.setWindowTitle("Advanced")
+        self._enable_standard_window_controls()
         self.resize(1150, 650)
         self.setMinimumSize(900, 520)
         self._syncing_controls = False
@@ -162,6 +163,15 @@ class AdvancedEquationDialog(
         self._active_equation_type = "Explicit"
         self._restore_dialog_user_layout()
         self._schedule_redraw()
+
+    def _enable_standard_window_controls(self):
+        flags = self.windowFlags()
+        flags |= Qt.WindowType.Window
+        flags |= Qt.WindowType.WindowMinimizeButtonHint
+        flags |= Qt.WindowType.WindowMaximizeButtonHint
+        flags |= Qt.WindowType.WindowCloseButtonHint
+        flags &= ~Qt.WindowType.WindowContextHelpButtonHint
+        self.setWindowFlags(flags)
 
     def _disable_button_default_activation(self):
         for button in self.findChildren(QPushButton):
