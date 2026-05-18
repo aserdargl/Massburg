@@ -183,6 +183,7 @@ class AdvancedRenderMixin:
             return
         plotter = self.pyvista_plotter
         previous_camera = plotter.camera_position if preserve_view else None
+        updates_enabled = self._begin_pyvista_scene_update(plotter)
         plotter.clear()
         plotter.set_background("white")
         status_parts = []
@@ -265,7 +266,7 @@ class AdvancedRenderMixin:
             status_parts.append(f"{label}: {result.x_name}={result.point_x:.4g}, {result.y_name}={result.point_y:.4g}, z={result.point_z:.4g}, {self._equation_range_text(index)}")
         preview_count = self._add_pyvista_surface_fill_preview(plotter, surface_grids, skipped_parts)
         if first_result is None:
-            plotter.render()
+            self._finish_pyvista_scene_update(plotter, updates_enabled)
             self.status.setText("No visible equations." + (f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""))
             return
         plotter.show_grid(
@@ -286,7 +287,7 @@ class AdvancedRenderMixin:
         )
         self._add_pyvista_scene_axes(plotter)
         self._apply_pyvista_camera(previous_camera=previous_camera)
-        plotter.render()
+        self._finish_pyvista_scene_update(plotter, updates_enabled)
         fill_status = [f"Fill preview: {preview_count} volume(s)"] if preview_count else []
         self.status.setText(" | ".join([*status_parts, *fill_status, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )]))
 
@@ -297,12 +298,13 @@ class AdvancedRenderMixin:
             return
         plotter = self.pyvista_plotter
         previous_camera = plotter.camera_position if preserve_view else None
+        updates_enabled = self._begin_pyvista_scene_update(plotter)
         plotter.clear()
         plotter.set_background("white")
         visible_equations = self._visible_equation_rows()
         if not visible_equations:
             self.status.setText("No visible implicit equations.")
-            plotter.render()
+            self._finish_pyvista_scene_update(plotter, updates_enabled)
             return
         iso = float(self.implicit_iso_spin.value())
         thickness = max(0.0, float(self.implicit_thickness_spin.value()))
@@ -388,7 +390,7 @@ class AdvancedRenderMixin:
         if meshes_added <= 0:
             suffix = f" Skipped: {' | '.join(skipped_parts)}" if skipped_parts else ""
             self.status.setText(f"No implicit iso surface in the current x/y/z ranges.{suffix}")
-            plotter.render()
+            self._finish_pyvista_scene_update(plotter, updates_enabled)
             return
         result = first_result
         plotter.show_grid(
@@ -409,11 +411,32 @@ class AdvancedRenderMixin:
         )
         self._add_pyvista_scene_axes(plotter)
         self._apply_pyvista_camera(previous_camera=previous_camera)
-        plotter.render()
+        self._finish_pyvista_scene_update(plotter, updates_enabled)
         self.status.setText(
             f"Implicit: iso={iso:.4g}, thickness={thickness:.4g}, grid={self._implicit_preview_resolution()} | "
             + " | ".join([*status_parts, *( [f"Skipped: {' | '.join(skipped_parts)}"] if skipped_parts else [] )])
         )
+
+    @staticmethod
+    def _begin_pyvista_scene_update(plotter):
+        try:
+            updates_enabled = bool(plotter.updatesEnabled())
+            plotter.setUpdatesEnabled(False)
+            return updates_enabled
+        except Exception:
+            return None
+
+    @staticmethod
+    def _finish_pyvista_scene_update(plotter, updates_enabled):
+        if updates_enabled is not None:
+            try:
+                plotter.setUpdatesEnabled(bool(updates_enabled))
+            except Exception:
+                pass
+        try:
+            plotter.render()
+        except TypeError:
+            pass
 
     @staticmethod
     def _implicit_variables_for_domain(variables: list[AdvancedVariable], domain: dict) -> list[AdvancedVariable]:
