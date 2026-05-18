@@ -270,6 +270,13 @@ class AdvancedEquationMixin:
         no_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._set_equation_row_thickness(selected_row, 0.0))
         custom_thickness_action = thickness_menu.addAction("Custom thickness...")
         custom_thickness_action.triggered.connect(lambda _checked=False, selected_row=row: self._show_equation_thickness_dialog(selected_row))
+        direction_menu = thickness_menu.addMenu("Direction")
+        current_direction = self._equation_thickness_direction(row)
+        for direction, text in (("middle", "Middle +/-"), ("plus", "+ Plus"), ("minus", "- Minus")):
+            action = direction_menu.addAction(text)
+            action.setCheckable(True)
+            action.setChecked(current_direction == direction)
+            action.triggered.connect(lambda _checked=False, selected_direction=direction, selected_row=row: self._set_equation_thickness_direction(selected_row, selected_direction))
         menu.exec(self.equation_table.viewport().mapToGlobal(pos))
 
     def _choose_equation_row_color(self, row: int):
@@ -627,6 +634,27 @@ class AdvancedEquationMixin:
         except (TypeError, ValueError):
             return 0.0
 
+    def _equation_thickness_direction(self, row: int) -> str:
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        value = str(item.data(EQ_ROLE_THICKNESS_DIRECTION) if item is not None else "both").strip().lower()
+        if value == "both":
+            value = "middle"
+        return value if value in {"middle", "plus", "minus"} else "middle"
+
+    def _set_equation_thickness_direction(self, row: int, direction: str):
+        item = self.equation_table.item(row, EQ_COL_NAME)
+        if item is None:
+            return
+        clean_direction = str(direction or "both").strip().lower()
+        if clean_direction == "both":
+            clean_direction = "middle"
+        if clean_direction not in {"middle", "plus", "minus"}:
+            clean_direction = "middle"
+        item.setData(EQ_ROLE_THICKNESS_DIRECTION, clean_direction)
+        self._refresh_equation_row_tooltip(row)
+        self.status.setText(f"Equation thickness direction: {self._thickness_direction_label(clean_direction)}.")
+        self._schedule_redraw(preserve_view=True)
+
     def _set_equation_row_thickness(self, row: int, value: float | None):
         item = self.equation_table.item(row, EQ_COL_NAME)
         if item is None:
@@ -655,6 +683,21 @@ class AdvancedEquationMixin:
         )
         if accepted:
             self._set_equation_row_thickness(row, value)
+            direction, direction_accepted = QInputDialog.getItem(
+                self,
+                "Equation Thickness Direction",
+                "Direction",
+                ["Middle +/-", "+ Plus", "- Minus"],
+                {"middle": 0, "plus": 1, "minus": 2}.get(self._equation_thickness_direction(row), 0),
+                False,
+            )
+            if direction_accepted:
+                direction_map = {"Middle +/-": "middle", "+ Plus": "plus", "- Minus": "minus"}
+                self._set_equation_thickness_direction(row, direction_map.get(str(direction), "middle"))
+
+    @staticmethod
+    def _thickness_direction_label(direction: str) -> str:
+        return {"plus": "+ Plus", "minus": "- Minus", "middle": "Middle +/-", "both": "Middle +/-"}.get(str(direction or "middle"), "Middle +/-")
 
     def _refresh_equation_row_tooltip(self, row: int):
         item = self.equation_table.item(row, EQ_COL_NAME)
@@ -664,7 +707,8 @@ class AdvancedEquationMixin:
         role_label = "Auto" if role == "auto" else role.title()
         row_thickness = self._equation_row_thickness(row)
         thickness_label = "Global" if row_thickness is None else ("None" if row_thickness <= 0 else f"{row_thickness:.4g}")
-        item.setToolTip(f"STL Role: {role_label}. Thickness: {thickness_label}. Right-click this row for color, active/passive, precision, STL role, and thickness settings.")
+        direction_label = self._thickness_direction_label(self._equation_thickness_direction(row))
+        item.setToolTip(f"STL Role: {role_label}. Thickness: {thickness_label}. Direction: {direction_label}. Right-click this row for color, active/passive, precision, STL role, and thickness settings.")
 
     def _equation_entries(self) -> list[tuple[str, str]]:
         entries = []

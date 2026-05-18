@@ -150,7 +150,7 @@ class AdvancedSTLMixin:
                     raise ValueError("No finite implicit values in the current domain.")
                 grid = self._pyvista_implicit_grid(result, values)
                 row_thickness = self._equation_effective_thickness(row, fallback=thickness)
-                mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, row_thickness)
+                mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, row_thickness, direction=self._equation_thickness_direction(row))
                 if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                     raise ValueError("No mesh at the selected iso/thickness.")
                 meshes.append(mesh)
@@ -201,6 +201,7 @@ class AdvancedSTLMixin:
                         "label": label,
                         "role": self._equation_stl_role(index),
                         "thickness": self._equation_effective_thickness(index),
+                        "thickness_direction": self._equation_thickness_direction(index),
                         "x_grid": result.x_grid,
                         "y_grid": result.y_grid,
                         "z_grid": z_values,
@@ -208,7 +209,13 @@ class AdvancedSTLMixin:
                 )
                 if self._stl_fill_between:
                     continue
-                mesh = self._surface_grid_to_stl_mesh(result.x_grid, result.y_grid, z_values, thickness=self._equation_effective_thickness(index))
+                mesh = self._surface_grid_to_stl_mesh(
+                    result.x_grid,
+                    result.y_grid,
+                    z_values,
+                    thickness=self._equation_effective_thickness(index),
+                    direction=self._equation_thickness_direction(index),
+                )
                 if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                     raise ValueError("No finite surface mesh.")
                 meshes.append(mesh)
@@ -269,13 +276,13 @@ class AdvancedSTLMixin:
                 thickness = max(0.0, float(surface.get("thickness") or 0.0))
                 if thickness <= 0:
                     continue
-                half = thickness / 2.0
                 z_grid = surface["z_grid"]
+                lower_z, upper_z = self._surface_thickness_bounds(z_grid, thickness, str(surface.get("thickness_direction") or "middle"))
                 mesh = self._surface_grids_to_filled_stl_mesh(
                     surface["x_grid"],
                     surface["y_grid"],
-                    z_grid - half,
-                    z_grid + half,
+                    lower_z,
+                    upper_z,
                 )
                 if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                     skipped.append(f"{surface['label']}: no closed thickness volume")
@@ -359,21 +366,22 @@ class AdvancedSTLMixin:
             pass
         return self._fill_mesh_holes(mesh) if self._stl_watertight else mesh
 
-    def _surface_grid_to_stl_mesh(self, x_grid: np.ndarray, y_grid: np.ndarray, z_grid: np.ndarray, *, thickness: float | None = None):
+    def _surface_grid_to_stl_mesh(self, x_grid: np.ndarray, y_grid: np.ndarray, z_grid: np.ndarray, *, thickness: float | None = None, direction: str = "middle"):
         valid = np.isfinite(x_grid) & np.isfinite(y_grid) & np.isfinite(z_grid)
         if not valid.any():
             return None
         safe_z = np.where(valid, z_grid, np.nanmedian(z_grid[valid]))
+        thickness = max(0.0, float(self._stl_thickness if thickness is None else thickness))
+        if thickness > 0:
+            lower_z, upper_z = self._surface_thickness_bounds(safe_z, thickness, direction)
+            return self._surface_grids_to_filled_stl_mesh(x_grid, y_grid, lower_z, upper_z)
         grid = pv.StructuredGrid(np.asarray(x_grid, dtype=float), np.asarray(y_grid, dtype=float), np.asarray(safe_z, dtype=float))
         mesh = self._extract_volume_surface(grid).triangulate().clean()
         try:
             mesh.clear_data()
         except Exception:
             pass
-        thickness = max(0.0, float(self._stl_thickness if thickness is None else thickness))
-        if thickness > 0:
-            mesh = mesh.extrude((0.0, 0.0, -thickness), capping=bool(self._stl_watertight)).triangulate().clean()
-        elif self._stl_watertight:
+        if self._stl_watertight:
             mesh = self._fill_mesh_holes(mesh)
         return mesh
 
@@ -456,10 +464,33 @@ class AdvancedSTLMixin:
             combined = combined.merge(mesh)
         return combined.triangulate().clean()
 
-    def _mesh_from_implicit_grid(self, grid, finite_values: np.ndarray, iso: float, thickness: float):
+    @staticmethod
+    def _surface_thickness_bounds(z_grid: np.ndarray, thickness: float, direction: str):
+        clean_direction = str(direction or "middle").strip().lower()
+        if clean_direction == "both":
+            clean_direction = "middle"
+        if clean_direction == "plus":
+            return z_grid, z_grid + thickness
+        if clean_direction == "minus":
+            return z_grid - thickness, z_grid
+        half = thickness / 2.0
+        return z_grid - half, z_grid + half
+
+    @staticmethod
+    def _implicit_thickness_bounds(iso: float, thickness: float, direction: str):
+        clean_direction = str(direction or "middle").strip().lower()
+        if clean_direction == "both":
+            clean_direction = "middle"
+        if clean_direction == "plus":
+            return iso, iso + thickness
+        if clean_direction == "minus":
+            return iso - thickness, iso
+        half = thickness / 2.0
+        return iso - half, iso + half
+
+    def _mesh_from_implicit_grid(self, grid, finite_values: np.ndarray, iso: float, thickness: float, direction: str = "middle"):
         if thickness > 0:
-            lower = iso - thickness / 2.0
-            upper = iso + thickness / 2.0
+            lower, upper = self._implicit_thickness_bounds(iso, thickness, direction)
             if upper < float(np.nanmin(finite_values)) or lower > float(np.nanmax(finite_values)):
                 return None
             volume = grid.threshold([lower, upper], scalars="F")

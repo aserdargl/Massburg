@@ -231,6 +231,7 @@ class AdvancedRenderMixin:
                     "role": self._equation_stl_role(index),
                     "color": color,
                     "thickness": self._equation_effective_thickness(index),
+                    "thickness_direction": self._equation_thickness_direction(index),
                     "x_grid": result.x_grid,
                     "y_grid": result.y_grid,
                     "z_grid": filtered_z_values,
@@ -339,13 +340,13 @@ class AdvancedRenderMixin:
                 grid = self._pyvista_implicit_grid(result, values)
                 row_thickness = self._equation_effective_thickness(row, fallback=thickness)
                 if row_thickness > 0:
-                    mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, row_thickness)
+                    mesh = self._mesh_from_implicit_grid(grid, finite_values, iso, row_thickness, direction=self._equation_thickness_direction(row))
                     if mesh is None or getattr(mesh, "n_points", 0) <= 0:
                         continue
                     plotter.add_mesh(
                         mesh,
                         color=self._equation_rgb_color(row),
-                        opacity=0.38,
+                        opacity=1.0,
                         smooth_shading=True,
                         show_edges=True,
                         edge_color="#1E293B",
@@ -602,15 +603,15 @@ class AdvancedRenderMixin:
             if thickness <= 0:
                 continue
             z_grid = surface["z_grid"]
-            half = thickness / 2.0
+            lower_z, upper_z = self._surface_thickness_bounds(z_grid, thickness, str(surface.get("thickness_direction") or "middle"))
             pairs.append(
                 {
                     "label": surface["label"],
                     "color": surface.get("color") or "#64748B",
                     "x_grid": surface["x_grid"],
                     "y_grid": surface["y_grid"],
-                    "lower_z": z_grid - half,
-                    "upper_z": z_grid + half,
+                    "lower_z": lower_z,
+                    "upper_z": upper_z,
                 }
             )
         return pairs
@@ -636,7 +637,7 @@ class AdvancedRenderMixin:
                 plotter.add_mesh(
                     mesh,
                     color=pair.get("color") or "#64748B",
-                    opacity=0.22,
+                    opacity=1.0,
                     smooth_shading=True,
                     show_edges=True,
                     edge_color="#334155",
