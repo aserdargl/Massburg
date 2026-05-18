@@ -153,6 +153,7 @@ class AdvancedEquationDialog(
         self._stl_resolution = 70
         self._stl_fill_between = False
         self._show_infill_preview = False
+        self._initial_view_fit_done = False
         self._build_ui()
         self._disable_button_default_activation()
         self._set_dialog_style()
@@ -189,6 +190,14 @@ class AdvancedEquationDialog(
     def closeEvent(self, event):
         self._save_dialog_user_layout()
         super().closeEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._initial_view_fit_done:
+            return
+        self._initial_view_fit_done = True
+        QTimer.singleShot(0, self._schedule_redraw)
+        QTimer.singleShot(150, self._schedule_redraw)
 
     @staticmethod
     def _dialog_layout_settings() -> QSettings:
