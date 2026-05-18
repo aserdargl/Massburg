@@ -497,7 +497,7 @@ class AdvancedSTLMixin:
                 return None
             if smooth_band:
                 mesh = grid.contour(isosurfaces=[float(lower), float(upper)], scalars="F").triangulate().clean()
-                return self._fill_mesh_holes(mesh)
+                return self._prepare_implicit_preview_mesh(self._fill_mesh_holes(mesh))
             volume = grid.threshold([lower, upper], scalars="F")
             mesh = self._extract_volume_surface(volume).triangulate().clean()
             return self._fill_mesh_holes(mesh)
@@ -505,6 +505,19 @@ class AdvancedSTLMixin:
             return None
         mesh = grid.contour(isosurfaces=[float(iso)], scalars="F").triangulate().clean()
         return self._fill_mesh_holes(mesh)
+
+    @staticmethod
+    def _prepare_implicit_preview_mesh(mesh):
+        try:
+            mesh = mesh.compute_normals(
+                point_normals=True,
+                cell_normals=False,
+                consistent_normals=True,
+                auto_orient_normals=True,
+            )
+        except Exception:
+            pass
+        return mesh
 
     @staticmethod
     def _extract_volume_surface(volume):

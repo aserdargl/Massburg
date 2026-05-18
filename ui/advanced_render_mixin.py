@@ -353,14 +353,12 @@ class AdvancedRenderMixin:
                     plotter.add_mesh(
                         mesh,
                         color=self._equation_rgb_color(row),
-                        opacity=1.0,
+                        opacity=0.92,
                         smooth_shading=True,
-                        show_edges=True,
-                        edge_color="#1E293B",
-                        line_width=0.45,
-                        ambient=0.32,
-                        diffuse=0.76,
-                        specular=0.16,
+                        show_edges=False,
+                        ambient=0.42,
+                        diffuse=0.66,
+                        specular=0.10,
                     )
                     meshes_added += 1
                 else:
